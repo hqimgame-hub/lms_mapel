@@ -34,11 +34,15 @@ export function AddUserForm({ classes = [] }: { classes?: { id: string, name: st
                             />
                         </div>
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Username</label>
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                {selectedRole === 'STUDENT' ? 'NISN (10 Digit Angka)' : 'Username'}
+                            </label>
                             <input
                                 name="username"
-                                placeholder="Username untuk login"
-                                className="border border-slate-200 dark:border-slate-800 p-3 rounded-xl focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all text-sm font-medium bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                                inputMode={selectedRole === 'STUDENT' ? 'numeric' : undefined}
+                                maxLength={selectedRole === 'STUDENT' ? 10 : undefined}
+                                placeholder={selectedRole === 'STUDENT' ? 'Contoh: 0081234567' : 'Username untuk login'}
+                                className={`border border-slate-200 dark:border-slate-800 p-3 rounded-xl focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all text-sm font-medium bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 ${selectedRole === 'STUDENT' ? 'font-mono' : ''}`}
                                 required
                             />
                         </div>

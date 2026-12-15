@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useActionState, useEffect, useTransition, useMemo, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { updateStudentByTeacher, deleteStudentByTeacher } from "@/actions/users";
 import { ActionState } from "@/actions/types";
+import { BulkImportStudents } from "@/components/shared/BulkImportStudents";
 import {
     Search, Users, X, KeyRound, User, Mail, Eye, EyeOff,
     CheckCircle, AlertCircle, Pencil, ChevronDown, Trash2,
-    AlertTriangle, CheckCircle2
+    AlertTriangle, CheckCircle2, FileSpreadsheet, Hash
 } from "lucide-react";
 
 type Student = {
@@ -34,16 +36,17 @@ function EditStudentModal({
 }: {
     student: Student;
     onClose: () => void;
-    onUpdated: (studentId: string, updated: { name: string; email: string | null }) => void;
+    onUpdated: (studentId: string, updated: { name: string; username: string; email: string | null }) => void;
 }) {
     const [state, formAction, isPending] = useActionState(updateStudentByTeacher, initialState);
     const [showPassword, setShowPassword] = useState(false);
     const [name, setName] = useState(student.name);
+    const [username, setUsername] = useState(student.username);
     const [email, setEmail] = useState(student.email ?? '');
 
     useEffect(() => {
         if (state.success) {
-            onUpdated(student.id, { name, email: email || null });
+            onUpdated(student.id, { name, username: username.trim(), email: email || null });
             const t = setTimeout(onClose, 800);
             return () => clearTimeout(t);
         }
@@ -60,7 +63,7 @@ function EditStudentModal({
                         </div>
                         <div>
                             <h2 className="text-sm font-black text-slate-800 dark:text-slate-100">Edit Akun Siswa</h2>
-                            <p className="text-[10px] text-slate-400 font-medium">@{student.username}</p>
+                            <p className="text-[10px] text-slate-400 font-mono font-medium">NISN: {student.username}</p>
                         </div>
                     </div>
                     <button
@@ -73,6 +76,27 @@ function EditStudentModal({
 
                 <form action={formAction} className="p-6 flex flex-col gap-4">
                     <input type="hidden" name="studentId" value={student.id} />
+
+                    {/* NISN */}
+                    <div className="flex flex-col gap-1.5">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                            <Hash size={11} />
+                            NISN (10 Digit Angka)
+                        </label>
+                        <input
+                            name="username"
+                            value={username}
+                            onChange={e => setUsername(e.target.value)}
+                            inputMode="numeric"
+                            maxLength={10}
+                            placeholder="Contoh: 0081234567"
+                            required
+                            className="border border-slate-200 dark:border-slate-800 p-3 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all text-sm font-mono font-bold bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                        />
+                        {state.errors?.username && (
+                            <p className="text-[10px] text-red-500 font-medium ml-1">{state.errors.username[0]}</p>
+                        )}
+                    </div>
 
                     {/* Nama */}
                     <div className="flex flex-col gap-1.5">
@@ -237,7 +261,7 @@ function DeleteStudentModal({
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="text-sm font-bold text-slate-800 dark:text-white truncate">{student.name}</p>
-                            <p className="text-[11px] text-slate-400 font-medium truncate">@{student.username} {student.email ? `• ${student.email}` : ''}</p>
+                            <p className="text-[11px] text-slate-400 font-mono font-medium truncate">NISN: {student.username} {student.email ? `• ${student.email}` : ''}</p>
                         </div>
                     </div>
 
@@ -308,10 +332,12 @@ function DeleteStudentModal({
 }
 
 export function TeacherStudentsClient({ classes: initialClasses }: { classes: ClassGroup[] }) {
+    const router = useRouter();
     const [classes, setClasses] = useState<ClassGroup[]>(initialClasses);
     const [search, setSearch] = useState('');
     const [editingStudent, setEditingStudent] = useState<Student | null>(null);
     const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [filterDuplicatesOnly, setFilterDuplicatesOnly] = useState(false);
     const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
@@ -381,7 +407,7 @@ export function TeacherStudentsClient({ classes: initialClasses }: { classes: Cl
         setTimeout(() => setFeedbackMessage(null), 4000);
     }, []);
 
-    const handleStudentUpdated = useCallback((studentId: string, updated: { name: string; email: string | null }) => {
+    const handleStudentUpdated = useCallback((studentId: string, updated: { name: string; username: string; email: string | null }) => {
         setClasses(prev => prev.map(c => ({
             ...c,
             students: c.students.map(s => s.id === studentId ? { ...s, ...updated } : s)
@@ -442,9 +468,9 @@ export function TeacherStudentsClient({ classes: initialClasses }: { classes: Cl
             </div>
 
             <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-100 dark:border-slate-800 overflow-hidden shadow-sm">
-                {/* Class dropdown */}
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800">
-                    <div className="relative">
+                {/* Class dropdown + Bulk Import button */}
+                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                    <div className="relative flex-1">
                         <select
                             value={activeClass}
                             onChange={e => { setActiveClass(e.target.value); setSearch(''); setFilterDuplicatesOnly(false); }}
@@ -458,6 +484,14 @@ export function TeacherStudentsClient({ classes: initialClasses }: { classes: Cl
                         </select>
                         <ChevronDown size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     </div>
+                    <button
+                        type="button"
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-md shadow-emerald-600/20 transition-all active:scale-[0.98] flex-shrink-0"
+                    >
+                        <FileSpreadsheet size={16} />
+                        Import Excel Siswa
+                    </button>
                 </div>
 
                 {/* Duplicate Notification & Quick Filter Banner */}
@@ -490,7 +524,7 @@ export function TeacherStudentsClient({ classes: initialClasses }: { classes: Cl
                             type="text"
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            placeholder={`Cari nama atau username di Kelas ${currentClass?.name}...`}
+                            placeholder={`Cari nama atau NISN di Kelas ${currentClass?.name}...`}
                             className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-sm font-medium text-slate-800 dark:text-slate-200 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                         />
                         {search && (
@@ -546,7 +580,7 @@ export function TeacherStudentsClient({ classes: initialClasses }: { classes: Cl
                                             )}
                                         </div>
                                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                                            <span className="text-[11px] text-slate-400 font-medium">@{student.username}</span>
+                                            <span className="text-[11px] text-slate-400 font-mono font-medium">NISN: {student.username}</span>
                                             {student.email ? (
                                                 <>
                                                     <span className="text-slate-300 dark:text-slate-700">·</span>
@@ -624,6 +658,25 @@ export function TeacherStudentsClient({ classes: initialClasses }: { classes: Cl
                     onClose={() => setDeletingStudent(null)}
                     onDeleted={handleStudentDeleted}
                 />
+            )}
+
+            {/* Bulk Import Excel Modal */}
+            {isImportModalOpen && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+                    <div className="w-full max-w-5xl my-8">
+                        <BulkImportStudents
+                            classes={classes.map(c => ({ id: c.id, name: c.name }))}
+                            mode="TEACHER"
+                            defaultClassId={activeClass}
+                            onSuccess={() => {
+                                router.refresh();
+                                setFeedbackMessage('Import akun siswa berhasil diproses!');
+                                setTimeout(() => setFeedbackMessage(null), 5000);
+                            }}
+                            onClose={() => setIsImportModalOpen(false)}
+                        />
+                    </div>
+                </div>
             )}
         </>
     );

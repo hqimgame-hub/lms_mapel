@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { AddUserForm } from "@/components/admin/AddUserForm";
 import { UserTable } from "@/components/admin/UserTable";
-import { Users, UserCog, UserCircle } from "lucide-react";
+import { BulkImportStudents } from "@/components/shared/BulkImportStudents";
+import { Users, UserCog, UserCircle, FileSpreadsheet } from "lucide-react";
 import { getClasses } from "@/actions/classes";
 
 export default async function AdminUsersPage({
@@ -62,6 +63,7 @@ export default async function AdminUsersPage({
         { id: 'students', label: 'Daftar Siswa', icon: <Users size={18} /> },
         { id: 'staff', label: 'Guru & Admin', icon: <UserCog size={18} /> },
         { id: 'add', label: 'Tambah Pengguna', icon: <UserCircle size={18} /> },
+        { id: 'import', label: 'Import Siswa (Excel)', icon: <FileSpreadsheet size={18} /> },
     ];
 
     return (
@@ -93,6 +95,13 @@ export default async function AdminUsersPage({
                 {tab === 'add' ? (
                     <div className="max-w-4xl mx-auto w-full">
                         <AddUserForm classes={classes} />
+                    </div>
+                ) : tab === 'import' ? (
+                    <div className="max-w-5xl mx-auto w-full">
+                        <BulkImportStudents
+                            classes={classes.map(c => ({ id: c.id, name: c.name }))}
+                            mode="ADMIN"
+                        />
                     </div>
                 ) : (
                     <UserTable

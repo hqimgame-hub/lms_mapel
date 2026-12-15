@@ -6,12 +6,13 @@ import { z } from "zod";
 import { ActionState } from "./types";
 import bcrypt from "bcryptjs";
 import { auth } from "@/auth";
+import { nisnSchema, normalizeNisn, validateNisnValue } from "@/lib/validation/nisn";
 
 const UserSchema = z.object({
-    name: z.string().min(3, "Nama minimal 3 karakter"),
-    username: z.string().min(3, "Username minimal 3 karakter"),
+    name: z.string().trim().min(3, "Nama minimal 3 karakter"),
+    username: z.string().trim().min(1, "NISN / Username wajib diisi"),
     email: z.union([
-        z.string().email("Format email tidak valid"),
+        z.string().trim().email("Format email tidak valid"),
         z.literal(''),
         z.null(),
         z.undefined()
@@ -24,6 +25,23 @@ const UserSchema = z.object({
     ]).optional(),
     role: z.enum(["TEACHER", "STUDENT", "ADMIN"]),
     classId: z.string().optional(),
+}).superRefine((val, ctx) => {
+    if (val.role === 'STUDENT') {
+        const res = validateNisnValue(val.username);
+        if (!res.valid) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['username'],
+                message: res.error || 'NISN harus tepat 10 digit angka',
+            });
+        }
+    } else if (val.username.trim().length < 3) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['username'],
+            message: 'Username minimal 3 karakter',
+        });
+    }
 });
 
 export async function createUser(prevState: ActionState, formData: FormData): Promise<ActionState> {
@@ -50,7 +68,7 @@ export async function createUser(prevState: ActionState, formData: FormData): Pr
         const hashedPassword = await bcrypt.hash(validated.data.password || 'password123', 10);
         const createData = {
             name: validated.data.name,
-            username: validated.data.username,
+            username: normalizeNisn(validated.data.username),
             email: validated.data.email || null,
             password: hashedPassword,
             role: validated.data.role,
@@ -70,11 +88,12 @@ export async function createUser(prevState: ActionState, formData: FormData): Pr
             }
         });
         revalidatePath('/admin/users');
+        revalidatePath('/teacher/students');
         return { success: true, message: "Pengguna berhasil dibuat!", errors: undefined };
     } catch (e: any) {
         console.error("Create User Error:", e);
         if (e.code === 'P2002') {
-            return { success: false, message: "Username atau Email sudah ada", errors: undefined };
+            return { success: false, message: "NISN/Username atau Email sudah terdaftar", errors: undefined };
         }
         return { success: false, message: "Gagal membuat pengguna: " + (e.message || "Terjadi kesalahan"), errors: undefined };
     }
@@ -104,7 +123,7 @@ export async function updateUser(prevState: ActionState, formData: FormData): Pr
     try {
         const updateData: any = {
             name: validated.data.name,
-            username: validated.data.username,
+            username: normalizeNisn(validated.data.username),
             email: validated.data.email || null,
             role: validated.data.role,
         };
@@ -143,11 +162,12 @@ export async function updateUser(prevState: ActionState, formData: FormData): Pr
 
         revalidatePath('/admin/users');
         revalidatePath('/admin/classes');
+        revalidatePath('/teacher/students');
         return { success: true, message: "Pengguna berhasil diperbarui!", errors: undefined };
     } catch (e: any) {
         console.error("Update User Error:", e);
         if (e.code === 'P2002') {
-            return { success: false, message: "Username atau Email sudah ada", errors: undefined };
+            return { success: false, message: "NISN/Username atau Email sudah terdaftar", errors: undefined };
         }
         return { success: false, message: "Gagal memperbarui pengguna: " + (e.message || "Terjadi kesalahan"), errors: undefined };
     }
@@ -210,7 +230,7 @@ export async function registerStudent(prevState: ActionState, formData: FormData
             const user = await tx.user.create({
                 data: {
                     name: validated.data.name,
-                    username: validated.data.username,
+                    username: normalizeNisn(validated.data.username),
                     email: validated.data.email || null,
                     password: hashedPassword,
                     role: 'STUDENT',
@@ -225,11 +245,11 @@ export async function registerStudent(prevState: ActionState, formData: FormData
             });
         });
 
-        return { success: true, message: "Pendaftaran berhasil! Silakan login.", errors: undefined };
+        return { success: true, message: "Pendaftaran berhasil! Silakan login menggunakan NISN dan password Anda.", errors: undefined };
     } catch (e: any) {
         console.error("Register Student Error:", e);
         if (e.code === 'P2002') {
-            return { success: false, message: "Username atau Email sudah digunakan", errors: undefined };
+            return { success: false, message: "NISN atau Email sudah terdaftar", errors: undefined };
         }
         return { success: false, message: "Gagal melakukan pendaftaran: " + (e.message || "Terjadi kesalahan"), errors: undefined };
     }
@@ -239,16 +259,24 @@ export async function updateProfile(prevState: ActionState, formData: FormData):
     const session = await auth();
     if (!session?.user?.id) return { success: false, message: "Unauthorized" };
 
-    const email = formData.get('email') as string;
-    const password = formData.get('password') as string;
-    const confirmPassword = formData.get('confirmPassword') as string;
+    const rawEmail = (formData.get('email') as string | null)?.trim() || '';
+    const password = (formData.get('password') as string | null) || '';
+    const confirmPassword = (formData.get('confirmPassword') as string | null) || '';
+
+    if (rawEmail && !z.string().email().safeParse(rawEmail).success) {
+        return { success: false, message: "Format email tidak valid", errors: undefined };
+    }
+
+    if (password && password.length < 6) {
+        return { success: false, message: "Kata sandi minimal 6 karakter", errors: undefined };
+    }
 
     if (password && password !== confirmPassword) {
         return { success: false, message: "Konfirmasi password tidak cocok", errors: undefined };
     }
 
     try {
-        const updateData: any = { email: email || undefined };
+        const updateData: any = { email: rawEmail || null };
         if (password) {
             updateData.password = await bcrypt.hash(password, 10);
         }
@@ -258,6 +286,7 @@ export async function updateProfile(prevState: ActionState, formData: FormData):
             data: updateData
         });
 
+        revalidatePath('/student/profile');
         return { success: true, message: "Profil berhasil diperbarui!", errors: undefined };
     } catch (e: any) {
         if (e.code === 'P2002') return { success: false, message: "Email sudah digunakan", errors: undefined };
@@ -341,9 +370,10 @@ export async function getTeacherStudents(teacherId: string) {
 
 const TeacherUpdateStudentSchema = z.object({
     studentId: z.string().min(1),
-    name: z.string().min(3, "Nama minimal 3 karakter"),
+    username: nisnSchema,
+    name: z.string().trim().min(3, "Nama minimal 3 karakter"),
     email: z.union([
-        z.string().email("Format email tidak valid"),
+        z.string().trim().email("Format email tidak valid"),
         z.literal(''),
         z.null(),
         z.undefined()
@@ -357,8 +387,8 @@ const TeacherUpdateStudentSchema = z.object({
 });
 
 /**
- * Guru dapat mengupdate data siswa di kelasnya (nama, email, reset password).
- * Tidak bisa ubah username/role. Hanya siswa di kelasnya yang bisa diubah.
+ * Guru dapat mengupdate data siswa di kelasnya (NISN, nama, email, reset password).
+ * Tidak bisa ubah role. Hanya siswa di kelasnya yang bisa diubah.
  */
 export async function updateStudentByTeacher(prevState: ActionState, formData: FormData): Promise<ActionState> {
     const session = await auth();
@@ -369,6 +399,7 @@ export async function updateStudentByTeacher(prevState: ActionState, formData: F
 
     const data = {
         studentId: formData.get('studentId') as string,
+        username: normalizeNisn(formData.get('username')),
         name: formData.get('name'),
         email: formData.get('email') || undefined,
         newPassword: formData.get('newPassword') || undefined,
@@ -395,6 +426,7 @@ export async function updateStudentByTeacher(prevState: ActionState, formData: F
 
     try {
         const updateData: any = {
+            username: validated.data.username,
             name: validated.data.name,
             email: validated.data.email || null,
         };
@@ -408,9 +440,10 @@ export async function updateStudentByTeacher(prevState: ActionState, formData: F
         });
 
         revalidatePath('/teacher/students');
+        revalidatePath('/admin/users');
         return { success: true, message: "Data siswa berhasil diperbarui!", errors: undefined };
     } catch (e: any) {
-        if (e.code === 'P2002') return { success: false, message: "Email sudah digunakan akun lain.", errors: undefined };
+        if (e.code === 'P2002') return { success: false, message: "NISN atau Email sudah digunakan akun lain.", errors: undefined };
         return { success: false, message: "Gagal memperbarui data siswa.", errors: undefined };
     }
 }

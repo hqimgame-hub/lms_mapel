@@ -89,11 +89,15 @@ export function EditUserModal({ user, classes }: EditUserModalProps) {
                     </div>
 
                     <div className="space-y-1">
-                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Username</label>
+                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">
+                            {role === 'STUDENT' ? 'NISN (10 Digit Angka)' : 'Username'}
+                        </label>
                         <input
                             name="username"
                             defaultValue={user.username}
-                            className="w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-2.5 rounded-xl outline-none focus:ring-4 focus:ring-primary/5 focus:border-primary transition-all text-sm font-medium dark:text-slate-200"
+                            inputMode={role === 'STUDENT' ? 'numeric' : undefined}
+                            maxLength={role === 'STUDENT' ? 10 : undefined}
+                            className={`w-full bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-2.5 rounded-xl outline-none focus:ring-4 focus:ring-primary/5 focus:border-primary transition-all text-sm font-medium dark:text-slate-200 ${role === 'STUDENT' ? 'font-mono' : ''}`}
                             required
                         />
                     </div>

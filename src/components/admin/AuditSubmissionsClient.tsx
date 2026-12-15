@@ -229,7 +229,7 @@ export function AuditSubmissionsClient({
                                     <div className="space-y-3 max-w-2xl">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-black text-slate-800 dark:text-slate-200 text-base">{item.student.name}</span>
-                                            <span className="text-xs font-bold text-slate-400 dark:text-slate-500">(@{item.student.username})</span>
+                                            <span className="text-xs font-bold text-slate-400 dark:text-slate-500 font-mono">(NISN: {item.student.username})</span>
                                             <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 rounded-md">
                                                 Kelas Aktif: {item.student.currentClass}
                                             </span>

@@ -200,7 +200,7 @@ export function ClassPromotionForm({ classes, students, initialClassFromId }: Cl
                                     <tr className="border-b border-slate-50 dark:border-slate-800">
                                         <th className="pb-3 w-12"></th>
                                         <th className="pb-3 font-black text-[10px] uppercase tracking-widest text-slate-400">Nama Siswa</th>
-                                        <th className="pb-3 font-black text-[10px] uppercase tracking-widest text-slate-400">Username</th>
+                                        <th className="pb-3 font-black text-[10px] uppercase tracking-widest text-slate-400">NISN</th>
                                         <th className="pb-3 font-black text-[10px] uppercase tracking-widest text-slate-400">Email</th>
                                     </tr>
                                 </thead>

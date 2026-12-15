@@ -148,7 +148,7 @@ export function OfflineGradingGrid({ assignmentId, students, initialSubmissions 
                             <tr key={student.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all">
                                 <td className="p-4 md:p-6">
                                     <div className="font-black text-slate-800 dark:text-slate-200">{student.name}</div>
-                                    <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">{student.username}</div>
+                                    <div className="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">NISN: {student.username}</div>
                                 </td>
                                 <td className="p-4 md:p-6 text-center">
                                     <input

@@ -124,7 +124,7 @@ export function UserTable({ users, currentPage, totalPages, totalCount, classes,
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                     <input
                         type="text"
-                        placeholder="Cari nama atau email..."
+                        placeholder="Cari nama, NISN, atau username..."
                         className="w-full pl-12 pr-4 py-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-primary/5 focus:border-primary outline-none transition-all text-sm font-medium dark:text-slate-200"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -231,7 +231,9 @@ export function UserTable({ users, currentPage, totalPages, totalCount, classes,
                                             </div>
                                             <div>
                                                 <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">{user.name}</p>
-                                                <p className="text-[10px] font-mono text-slate-400">{user.username}</p>
+                                                <p className="text-[10px] font-mono text-slate-400">
+                                                    {user.role === 'STUDENT' ? `NISN: ${user.username}` : `@${user.username}`}
+                                                </p>
                                             </div>
                                         </div>
                                     </td>

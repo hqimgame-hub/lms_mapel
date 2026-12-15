@@ -36,7 +36,7 @@ export default function LoginPage() {
 
             if (result?.error) {
                 if (result.error === 'CredentialsSignin') {
-                    setError('Username, email, atau password salah.');
+                    setError('NISN, username, email, atau password salah.');
                 } else {
                     setError('Terjadi kesalahan saat mencoba masuk.');
                 }
@@ -96,15 +96,15 @@ export default function LoginPage() {
                 {/* Form Section */}
                 <div className="p-8 md:p-10">
                     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-                        {/* Username/Email Input */}
+                        {/* NISN / Username / Email Input */}
                         <div className="space-y-2">
                             <label className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">
-                                Username atau Email
+                                NISN / Username atau Email
                             </label>
                             <input
                                 name="identifier"
                                 type="text"
-                                placeholder="Masukkan username atau email"
+                                placeholder="Masukkan NISN (siswa) atau username"
                                 className="w-full px-4 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:ring-4 focus:ring-primary/20 focus:border-primary dark:focus:border-primary outline-none transition-all text-sm font-semibold dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                                 required
                             />

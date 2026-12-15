@@ -21,9 +21,10 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
                     .safeParse(credentials);
 
                 if (parsedCredentials.success) {
-                    const { identifier, password } = parsedCredentials.data;
+                    const identifier = parsedCredentials.data.identifier.trim();
+                    const { password } = parsedCredentials.data;
 
-                    // Search by username OR email
+                    // Search by username/NISN OR email
                     const user = await prisma.user.findFirst({
                         where: {
                             OR: [
