@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { ActionState } from "./types";
+import { notifyCourseStudents } from "@/lib/notifications";
 
 const AssignmentSchema = z.object({
     title: z.string().min(3, "Title too short"),
@@ -39,7 +40,7 @@ export async function createAssignment(prevState: any, formData: FormData) {
 
     try {
         // Create assignments for all selected courses
-        await Promise.all(validated.data.courseIds.map(courseId =>
+        const createdAssignments = await Promise.all(validated.data.courseIds.map(courseId =>
             prisma.assignment.create({
                 data: {
                     title: validated.data.title,
@@ -51,9 +52,37 @@ export async function createAssignment(prevState: any, formData: FormData) {
                     attachmentUrl: validated.data.attachmentUrl || null,
                     enableDriveUpload: validated.data.enableDriveUpload,
                     driveFolderUrl: validated.data.driveFolderUrl || null,
+                },
+                include: {
+                    course: {
+                        select: {
+                            subject: { select: { name: true } }
+                        }
+                    }
                 }
             })
         ));
+
+        if (validated.data.published) {
+            const dueStr = validated.data.dueDate.toLocaleString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+            });
+            await Promise.all(
+                createdAssignments.map((assignment) =>
+                    notifyCourseStudents({
+                        courseId: assignment.courseId,
+                        title: `Tugas Baru (${assignment.course?.subject?.name || 'Mapel'})`,
+                        message: `"${assignment.title}" • Tenggat: ${dueStr} WIB`,
+                        type: 'ASSIGNMENT_NEW',
+                        link: `/student/assignments/${assignment.id}`,
+                    })
+                )
+            );
+        }
 
         // Revalidate all affected course pages
         validated.data.courseIds.forEach(id => revalidatePath(`/teacher/courses/${id}`));
@@ -89,6 +118,15 @@ export async function updateAssignment(prevState: ActionState, formData: FormDat
     }
 
     try {
+        const existing = await prisma.assignment.findUnique({
+            where: { id },
+            select: {
+                published: true,
+                courseId: true,
+                course: { select: { subject: { select: { name: true } } } }
+            }
+        });
+
         await prisma.assignment.update({
             where: { id },
             data: {
@@ -102,6 +140,23 @@ export async function updateAssignment(prevState: ActionState, formData: FormDat
                 driveFolderUrl: validated.data.driveFolderUrl || null,
             }
         });
+
+        if (existing && !existing.published && validated.data.published) {
+            const dueStr = validated.data.dueDate.toLocaleString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+            });
+            await notifyCourseStudents({
+                courseId: existing.courseId,
+                title: `Tugas Baru (${existing.course?.subject?.name || 'Mapel'})`,
+                message: `"${validated.data.title}" • Tenggat: ${dueStr} WIB`,
+                type: 'ASSIGNMENT_NEW',
+                link: `/student/assignments/${id}`,
+            });
+        }
 
         revalidatePath(`/teacher/courses/${data.courseIds[0]}`);
         revalidatePath(`/teacher/assignments/${id}`);

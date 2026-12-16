@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import { notifyUsers } from "@/lib/notifications";
 import { z } from "zod";
 
 const SubmissionSchema = z.object({
@@ -204,7 +205,30 @@ export async function returnSubmission(submissionId: string, assignmentId: strin
                 submittedAt: null,
                 grade: null,
                 feedback: feedback, // Simpan pesan guru (null jika kosong)
+            },
+            select: {
+                id: true,
+                studentId: true,
+                assignment: {
+                    select: {
+                        id: true,
+                        title: true,
+                        course: {
+                            select: {
+                                subject: { select: { name: true } }
+                            }
+                        }
+                    }
+                }
             }
+        });
+
+        await notifyUsers({
+            userIds: [updated.studentId],
+            title: `Tugas Dikembalikan (${updated.assignment?.course?.subject?.name || 'Mapel'})`,
+            message: `"${updated.assignment.title}" dikembalikan untuk diperbaiki${feedback ? `: ${feedback}` : '.'}`,
+            type: 'ASSIGNMENT_RETURNED',
+            link: `/student/assignments/${updated.assignment.id}`,
         });
 
         console.log(`Successfully updated submission status to RETURNED for ${updated.id}`);

@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { ActionState } from "./types";
+import { notifyCourseStudents } from "@/lib/notifications";
 
 export async function createMaterial(prevState: ActionState, formData: FormData): Promise<ActionState> {
     const title = formData.get('title') as string;
@@ -27,7 +28,7 @@ export async function createMaterial(prevState: ActionState, formData: FormData)
     }
 
     try {
-        await Promise.all(courseIds.map(courseId =>
+        const createdMaterials = await Promise.all(courseIds.map(courseId =>
             prisma.material.create({
                 data: {
                     title,
@@ -41,9 +42,26 @@ export async function createMaterial(prevState: ActionState, formData: FormData)
                             order: idx
                         }))
                     }
+                },
+                include: {
+                    course: { select: { subject: { select: { name: true } } } }
                 }
             })
         ));
+
+        if (published) {
+            await Promise.all(
+                createdMaterials.map((mat) =>
+                    notifyCourseStudents({
+                        courseId: mat.courseId,
+                        title: `Materi Baru (${mat.course?.subject?.name || 'Mapel'})`,
+                        message: `Materi "${mat.title}" telah dibagikan oleh guru.`,
+                        type: 'MATERIAL_NEW',
+                        link: `/student/courses/${mat.courseId}`,
+                    })
+                )
+            );
+        }
 
         courseIds.forEach(id => revalidatePath(`/teacher/courses/${id}`));
         revalidatePath('/teacher/materials');

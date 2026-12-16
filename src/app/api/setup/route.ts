@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { ensureNotificationTables } from '@/lib/auto-migrate';
 import bcrypt from 'bcryptjs';
 
 export async function GET() {
@@ -24,6 +25,7 @@ export async function GET() {
         await prisma.$executeRawUnsafe(`ALTER TABLE "Assignment" ADD COLUMN IF NOT EXISTS "enableDriveUpload" BOOLEAN NOT NULL DEFAULT false;`);
         await prisma.$executeRawUnsafe(`ALTER TABLE "Assignment" ADD COLUMN IF NOT EXISTS "driveFolderUrl" TEXT;`);
         await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Submission_teacherTag_idx" ON "Submission"("teacherTag");`);
+        await ensureNotificationTables();
 
         // Check columns
         const cols: any = await prisma.$queryRawUnsafe(`

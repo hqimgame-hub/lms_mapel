@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import { notifyUsers } from "@/lib/notifications";
 
 export async function saveOfflineGrades(assignmentId: string, grades: { studentId: string, grade: number | null, feedback: string }[]) {
     const session = await auth();
@@ -11,6 +12,25 @@ export async function saveOfflineGrades(assignmentId: string, grades: { studentI
     }
 
     try {
+        const [assignmentInfo, existingSubs] = await Promise.all([
+            prisma.assignment.findUnique({
+                where: { id: assignmentId },
+                select: {
+                    title: true,
+                    course: { select: { subject: { select: { name: true } } } }
+                }
+            }),
+            prisma.submission.findMany({
+                where: {
+                    assignmentId,
+                    studentId: { in: grades.map((g) => g.studentId) }
+                },
+                select: { studentId: true, grade: true }
+            })
+        ]);
+
+        const prevGradeMap = new Map(existingSubs.map((s) => [s.studentId, s.grade]));
+
         await prisma.$transaction(
             grades.map((gradeData) => {
                 return prisma.submission.upsert({
@@ -38,6 +58,24 @@ export async function saveOfflineGrades(assignmentId: string, grades: { studentI
                 });
             })
         );
+
+        const changedGrades = grades.filter(
+            (g) => g.grade !== null && prevGradeMap.get(g.studentId) !== g.grade
+        );
+        if (changedGrades.length > 0 && assignmentInfo) {
+            const subjectName = assignmentInfo.course?.subject?.name || 'Mapel';
+            await Promise.all(
+                changedGrades.map((g) =>
+                    notifyUsers({
+                        userIds: [g.studentId],
+                        title: `Tugas Dinilai (${subjectName})`,
+                        message: `Nilai untuk "${assignmentInfo.title}": ${g.grade}${g.feedback?.trim() ? ` • Catatan: ${g.feedback.trim()}` : ''}`,
+                        type: 'ASSIGNMENT_GRADED',
+                        link: `/student/assignments/${assignmentId}`,
+                    })
+                )
+            );
+        }
 
         revalidatePath(`/teacher/assignments/${assignmentId}`);
         revalidatePath(`/student/assignments/${assignmentId}`);

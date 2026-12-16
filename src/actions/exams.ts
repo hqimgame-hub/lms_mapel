@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { ActionState } from "./types";
+import { notifyCourseStudents } from "@/lib/notifications";
 
 export async function createExam(prevState: ActionState, formData: FormData): Promise<ActionState> {
     const title = formData.get('title') as string;
@@ -22,7 +23,7 @@ export async function createExam(prevState: ActionState, formData: FormData): Pr
     }
 
     try {
-        await Promise.all(courseIds.map(courseId =>
+        const createdExams = await Promise.all(courseIds.map(courseId =>
             prisma.exam.create({
                 data: {
                     title,
@@ -35,9 +36,26 @@ export async function createExam(prevState: ActionState, formData: FormData): Pr
                     published,
                     type: 'GFORM',
                     courseId
+                },
+                include: {
+                    course: { select: { subject: { select: { name: true } } } }
                 }
             })
         ));
+
+        if (published) {
+            await Promise.all(
+                createdExams.map((exam) =>
+                    notifyCourseStudents({
+                        courseId: exam.courseId,
+                        title: `Ujian Baru (${exam.course?.subject?.name || 'Mapel'})`,
+                        message: `Ujian "${exam.title}" telah ditambahkan.`,
+                        type: 'EXAM_NEW',
+                        link: `/student/courses/${exam.courseId}`,
+                    })
+                )
+            );
+        }
 
         courseIds.forEach(id => revalidatePath(`/teacher/courses/${id}`));
         revalidatePath('/teacher/exams');

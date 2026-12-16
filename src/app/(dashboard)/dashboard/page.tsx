@@ -17,6 +17,7 @@ import {
     ClipboardList
 } from "lucide-react";
 import Link from "next/link";
+import { SendAnnouncementButton } from "@/components/notifications/SendAnnouncementModal";
 
 export default async function DashboardPage() {
     const session = await getSession();
@@ -54,7 +55,7 @@ export default async function DashboardPage() {
 
         // Admin Stats & Recent Data
         if (session.user.role === 'ADMIN') {
-            const [totalStudents, totalTeachers, totalClasses, totalSubjects, recentUsers] = await Promise.all([
+            const [totalStudents, totalTeachers, totalClasses, totalSubjects, recentUsers, allClasses] = await Promise.all([
                 prisma.user.count({ where: { role: 'STUDENT' } }),
                 prisma.user.count({ where: { role: 'TEACHER' } }),
                 prisma.class.count(),
@@ -62,9 +63,13 @@ export default async function DashboardPage() {
                 prisma.user.findMany({
                     orderBy: { id: 'desc' },
                     take: 5
+                }),
+                prisma.class.findMany({
+                    select: { id: true, name: true },
+                    orderBy: { name: 'asc' }
                 })
             ]);
-            adminData = { totalStudents, totalTeachers, totalClasses, totalSubjects, recentUsers };
+            adminData = { totalStudents, totalTeachers, totalClasses, totalSubjects, recentUsers, allClasses };
         }
 
         // Flatten courses from all enrolled classes (Student — seharusnya sudah redirect, tapi sebagai fallback)
@@ -103,6 +108,18 @@ export default async function DashboardPage() {
     const isStudent = session.user.role === 'STUDENT';
     const isTeacher = session.user.role === 'TEACHER';
     const isAdmin = session.user.role === 'ADMIN';
+
+    const announcementClasses: { id: string; name: string }[] = isAdmin
+        ? (adminData?.allClasses ?? [])
+        : isTeacher
+            ? Array.from(
+                new Map<string, { id: string; name: string }>(
+                    teacherCourses
+                        .filter((c: any) => c.class?.id && c.class?.name)
+                        .map((c: any) => [c.class.id, { id: c.class.id, name: c.class.name }])
+                ).values()
+            ).sort((a, b) => a.name.localeCompare(b.name))
+            : [];
 
     async function joinClass(formData: FormData) {
         'use server';
@@ -144,9 +161,17 @@ export default async function DashboardPage() {
                     <h1 className="text-3xl font-black text-slate-800 dark:text-white tracking-tight">Ringkasan Dashboard</h1>
                     <p className="text-slate-500 dark:text-slate-400 font-medium">Selamat datang kembali, <span className="text-primary font-bold">{session?.user?.name}</span></p>
                 </div>
-                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 px-4 py-2 rounded-2xl border dark:border-slate-800 shadow-sm w-fit transition-colors">
-                    <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                    <span className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Sesi: {session?.user?.role}</span>
+                <div className="flex flex-wrap items-center gap-3">
+                    {(isAdmin || (isTeacher && announcementClasses.length > 0)) && (
+                        <SendAnnouncementButton
+                            classes={announcementClasses}
+                            role={isAdmin ? 'ADMIN' : 'TEACHER'}
+                        />
+                    )}
+                    <div className="flex items-center gap-2 bg-white dark:bg-slate-900 px-4 py-2 rounded-2xl border dark:border-slate-800 shadow-sm w-fit transition-colors">
+                        <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Sesi: {session?.user?.role}</span>
+                    </div>
                 </div>
             </header>
 

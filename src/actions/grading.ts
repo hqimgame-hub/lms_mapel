@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/auth";
+import { notifyUsers } from "@/lib/notifications";
 
 const GradeSchema = z.object({
     submissionId: z.string(),
@@ -59,9 +60,31 @@ export async function gradeSubmission(prevState: any, formData: FormData) {
             updatePayload.teacherNote = data.teacherNote;
         }
 
-        await prisma.submission.update({
+        const graded = await prisma.submission.update({
             where: { id: validated.data.submissionId },
-            data: updatePayload
+            data: updatePayload,
+            select: {
+                studentId: true,
+                assignment: {
+                    select: {
+                        id: true,
+                        title: true,
+                        course: {
+                            select: {
+                                subject: { select: { name: true } }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        await notifyUsers({
+            userIds: [graded.studentId],
+            title: `Tugas Dinilai (${graded.assignment?.course?.subject?.name || 'Mapel'})`,
+            message: `Nilai untuk "${graded.assignment.title}": ${validated.data.grade}${validated.data.feedback?.trim() ? ` • Catatan: ${validated.data.feedback.trim()}` : ''}`,
+            type: 'ASSIGNMENT_GRADED',
+            link: `/student/assignments/${graded.assignment.id}`,
         });
 
         revalidatePath(`/teacher/assignments/${validated.data.assignmentId}`);

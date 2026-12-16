@@ -14,7 +14,9 @@ export const BACKUP_TABLES = [
     'Assignment',
     'Submission',
     'TutorialTopic',
-    'TutorialItem'
+    'TutorialItem',
+    'Notification',
+    'PushSubscription'
 ] as const;
 
 export type BackupResult = {

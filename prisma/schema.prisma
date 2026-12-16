@@ -22,6 +22,8 @@ model User {
   submissions        Submission[] // Student
   teachingCourses    Course[]     @relation("TeacherCourses") // Teacher
   enrollments        Enrollment[] // Student
+  notifications      Notification[]
+  pushSubscriptions  PushSubscription[]
 
   @@index([role])
   @@index([name])
@@ -190,4 +192,32 @@ model TutorialItem {
   createdAt DateTime      @default(now())
 
   @@index([topicId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   // ASSIGNMENT_NEW, ASSIGNMENT_GRADED, ASSIGNMENT_RETURNED, ASSIGNMENT_REMINDER, MATERIAL_NEW, EXAM_NEW, EXAM_REMINDER, ANNOUNCEMENT
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead, createdAt])
+  @@index([userId, type, link])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

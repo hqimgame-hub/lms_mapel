@@ -15,6 +15,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "LMS MGMP TIK 32",
   description: "LMS khusus mata pelajaran TIK dan KKA",
+  manifest: "/manifest.json",
 };
 
 import { Providers } from "@/components/Providers";
