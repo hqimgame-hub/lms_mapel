@@ -575,6 +575,57 @@ export async function getMySentAnnouncements(limit = 15): Promise<SentAnnounceme
 
     try {
         await ensureNotificationTables();
+
+        // Backfill otomatis pengumuman lama (sebelum kolom senderId/batchKey ada) berdasarkan awalan "Nama Pengirim: "
+        const senderName =
+            session.user.name?.trim() ||
+            (
+                await prisma.user.findUnique({
+                    where: { id: session.user.id },
+                    select: { name: true },
+                })
+            )?.name?.trim();
+
+        if (senderName) {
+            const legacyRows = await prisma.notification.findMany({
+                where: {
+                    type: 'ANNOUNCEMENT',
+                    senderId: null,
+                    title: { startsWith: 'Pengumuman:' },
+                    message: { startsWith: `${senderName}: ` },
+                },
+                select: {
+                    id: true,
+                    title: true,
+                    message: true,
+                    createdAt: true,
+                },
+            });
+
+            if (legacyRows.length > 0) {
+                const legacyGroups = new Map<string, string[]>();
+                for (const row of legacyRows) {
+                    const bucket = Math.floor(row.createdAt.getTime() / 5000);
+                    const key = `${row.title}||${row.message}||${bucket}`;
+                    const list = legacyGroups.get(key);
+                    if (list) list.push(row.id);
+                    else legacyGroups.set(key, [row.id]);
+                }
+
+                await Promise.all(
+                    Array.from(legacyGroups.values()).map((ids) =>
+                        prisma.notification.updateMany({
+                            where: { id: { in: ids }, senderId: null },
+                            data: {
+                                senderId: session.user.id,
+                                batchKey: crypto.randomUUID(),
+                            },
+                        })
+                    )
+                );
+            }
+        }
+
         const rows = await prisma.notification.findMany({
             where: {
                 senderId: session.user.id,
