@@ -66,6 +66,7 @@ export function NotificationBell({
     const [isOpen, setIsOpen] = useState(false);
     const [items, setItems] = useState<NotificationItemDTO[]>(initialNotifications);
     const [unreadCount, setUnreadCount] = useState<number>(initialUnreadCount);
+    const [filterMode, setFilterMode] = useState<'ALL' | 'UNREAD'>('ALL');
     const [isRefreshing, setIsRefreshing] = useState(false);
 
     const [pushSupported, setPushSupported] = useState(false);
@@ -79,7 +80,7 @@ export function NotificationBell({
     const refreshNotifications = useCallback(async () => {
         setIsRefreshing(true);
         try {
-            const res = await getMyNotifications(20);
+            const res = await getMyNotifications(30);
             setItems(res.notifications);
             setUnreadCount(res.unreadCount);
         } finally {
@@ -103,7 +104,7 @@ export function NotificationBell({
     useEffect(() => {
         const interval = setInterval(() => {
             if (document.visibilityState === 'visible') {
-                getMyNotifications(20).then((res) => {
+                getMyNotifications(30).then((res) => {
                     setItems(res.notifications);
                     setUnreadCount(res.unreadCount);
                 });
@@ -283,18 +284,46 @@ export function NotificationBell({
                         </div>
                     ) : null}
 
+                    {/* Filter Tabs */}
+                    <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/40 dark:bg-slate-800/20">
+                        <button
+                            type="button"
+                            onClick={() => setFilterMode('ALL')}
+                            className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                                filterMode === 'ALL'
+                                    ? 'bg-primary text-white'
+                                    : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                            Semua ({items.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setFilterMode('UNREAD')}
+                            className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                                filterMode === 'UNREAD'
+                                    ? 'bg-primary text-white'
+                                    : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                            Belum Dibaca ({unreadCount})
+                        </button>
+                    </div>
+
                     {/* List */}
-                    <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-50 dark:divide-slate-800/80">
-                        {items.length === 0 ? (
+                    <div className="max-h-[360px] overflow-y-auto divide-y divide-slate-50 dark:divide-slate-800/80">
+                        {(filterMode === 'UNREAD' ? items.filter((n) => !n.isRead) : items).length === 0 ? (
                             <div className="py-12 px-6 text-center text-slate-400">
                                 <Bell size={28} className="mx-auto mb-2 opacity-30" />
-                                <p className="text-xs font-bold">Belum ada notifikasi</p>
+                                <p className="text-xs font-bold">
+                                    {filterMode === 'UNREAD' ? 'Semua notifikasi sudah dibaca' : 'Belum ada notifikasi'}
+                                </p>
                                 <p className="text-[11px] opacity-80 mt-0.5">
                                     Info tugas baru, nilai, dan pengumuman akan muncul di sini.
                                 </p>
                             </div>
                         ) : (
-                            items.map((item) => {
+                            (filterMode === 'UNREAD' ? items.filter((n) => !n.isRead) : items).map((item) => {
                                 const { Icon, color } = getNotificationStyle(item.type);
                                 return (
                                     <button

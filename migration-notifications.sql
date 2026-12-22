@@ -6,6 +6,8 @@
 CREATE TABLE IF NOT EXISTS "Notification" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
+    "senderId" TEXT,
+    "batchKey" TEXT,
     "title" TEXT NOT NULL,
     "message" TEXT NOT NULL,
     "type" TEXT NOT NULL,
@@ -15,6 +17,9 @@ CREATE TABLE IF NOT EXISTS "Notification" (
 
     CONSTRAINT "Notification_pkey" PRIMARY KEY ("id")
 );
+
+ALTER TABLE "Notification" ADD COLUMN IF NOT EXISTS "senderId" TEXT;
+ALTER TABLE "Notification" ADD COLUMN IF NOT EXISTS "batchKey" TEXT;
 
 -- STEP 2: Create PushSubscription table
 CREATE TABLE IF NOT EXISTS "PushSubscription" (
@@ -32,6 +37,8 @@ CREATE TABLE IF NOT EXISTS "PushSubscription" (
 -- STEP 3: Create Indexes
 CREATE INDEX IF NOT EXISTS "Notification_userId_isRead_createdAt_idx" ON "Notification"("userId", "isRead", "createdAt");
 CREATE INDEX IF NOT EXISTS "Notification_userId_type_link_idx" ON "Notification"("userId", "type", "link");
+CREATE INDEX IF NOT EXISTS "Notification_senderId_createdAt_idx" ON "Notification"("senderId", "createdAt");
+CREATE INDEX IF NOT EXISTS "Notification_batchKey_idx" ON "Notification"("batchKey");
 CREATE UNIQUE INDEX IF NOT EXISTS "PushSubscription_endpoint_key" ON "PushSubscription"("endpoint");
 CREATE INDEX IF NOT EXISTS "PushSubscription_userId_idx" ON "PushSubscription"("userId");
 

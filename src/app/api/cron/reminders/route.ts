@@ -200,12 +200,19 @@ export async function GET(req: NextRequest) {
             pushTotal += res.pushSentCount;
         }
 
+        // 3. Auto-prune notifikasi lama (> 90 hari) agar database tetap ramping
+        const retentionCutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+        const pruned = await prisma.notification.deleteMany({
+            where: { createdAt: { lt: retentionCutoff } },
+        });
+
         return NextResponse.json({
             success: true,
             message: 'Pengingat otomatis berhasil diproses.',
             assignmentNotifications,
             examNotifications,
             pushTotal,
+            prunedOldNotifications: pruned.count,
         });
     } catch (error: unknown) {
         console.error('[CRON REMINDERS ERROR]', error);

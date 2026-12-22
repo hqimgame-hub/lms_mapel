@@ -8,7 +8,7 @@ import { getMyNotifications } from "@/actions/notifications";
 export async function Header() {
     const session = await getSession();
     const { notifications, unreadCount } = session?.user?.id
-        ? await getMyNotifications(20)
+        ? await getMyNotifications(30)
         : { notifications: [], unreadCount: 0 };
 
     return (

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { updateStudentByTeacher, deleteStudentByTeacher } from "@/actions/users";
 import { ActionState } from "@/actions/types";
 import { BulkImportStudents } from "@/components/shared/BulkImportStudents";
+import { SendAnnouncementButton } from "@/components/notifications/SendAnnouncementModal";
 import {
     Search, Users, X, KeyRound, User, Mail, Eye, EyeOff,
     CheckCircle, AlertCircle, Pencil, ChevronDown, Trash2,
@@ -608,6 +609,17 @@ export function TeacherStudentsClient({ classes: initialClasses }: { classes: Cl
 
                                     {/* Action Buttons */}
                                     <div className="flex items-center gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all flex-shrink-0">
+                                        <SendAnnouncementButton
+                                            role="TEACHER"
+                                            triggerVariant="icon"
+                                            buttonLabel="Pesan"
+                                            presetStudent={{
+                                                id: student.id,
+                                                name: student.name,
+                                                nisn: student.username,
+                                                className: currentClass?.name,
+                                            }}
+                                        />
                                         <button
                                             onClick={() => setEditingStudent(student)}
                                             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-500/20 transition-all active:scale-95"

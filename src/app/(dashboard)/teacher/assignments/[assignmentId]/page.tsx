@@ -7,6 +7,7 @@ import { ReturnSubmissionButton } from "@/components/teacher/ReturnSubmissionBut
 import { CancelReturnButton } from "@/components/teacher/CancelReturnButton";
 import { OfflineGradingGrid } from "@/components/teacher/OfflineGradingGrid";
 import { SubmissionTagModal } from "@/components/teacher/SubmissionTagModal";
+import { SendAnnouncementButton } from "@/components/notifications/SendAnnouncementModal";
 import Link from "next/link";
 import { format } from "date-fns";
 import { RotateCcw, AlertTriangle } from "lucide-react";
@@ -55,6 +56,7 @@ export default async function AssignmentGradingPage({ params }: { params: Promis
         .sort((a, b) => (a?.name || '').localeCompare(b?.name || ''));
 
     const submittedCount = submissions.filter(s => s.status === 'SUBMITTED' || s.status === 'GRADED').length;
+    const unsubmittedCount = Math.max(0, students.length - submittedCount);
 
     return (
         <div className="space-y-6 max-w-7xl mx-auto">
@@ -66,6 +68,24 @@ export default async function AssignmentGradingPage({ params }: { params: Promis
                     <div className="space-y-2">
                         <h1 className="text-3xl md:text-4xl font-black text-slate-800 dark:text-white tracking-tight leading-tight">{assignment.title}</h1>
                         <p className="text-slate-500 dark:text-slate-400 font-medium max-w-2xl leading-relaxed">{assignment.description}</p>
+                        <div className="pt-2">
+                            <SendAnnouncementButton
+                                role="TEACHER"
+                                triggerVariant="compact"
+                                buttonLabel="Kirim Pengumuman / Ingatkan Tugas"
+                                presetAssignment={{
+                                    id: assignment.id,
+                                    title: assignment.title,
+                                    className: assignment.course.class.name,
+                                    unsubmittedCount,
+                                    students: students.map(s => ({
+                                        id: s.id,
+                                        name: s.name,
+                                        nisn: s.username,
+                                    })),
+                                }}
+                            />
+                        </div>
                     </div>
                     <div className="flex flex-col items-start md:items-end p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800/50 min-w-[200px]">
                         <div className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Tenggat Waktu</div>

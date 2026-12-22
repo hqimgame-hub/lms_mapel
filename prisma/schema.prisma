@@ -198,6 +198,8 @@ model Notification {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  senderId  String?
+  batchKey  String?
   title     String
   message   String
   type      String   // ASSIGNMENT_NEW, ASSIGNMENT_GRADED, ASSIGNMENT_RETURNED, ASSIGNMENT_REMINDER, MATERIAL_NEW, EXAM_NEW, EXAM_REMINDER, ANNOUNCEMENT
@@ -207,6 +209,8 @@ model Notification {
 
   @@index([userId, isRead, createdAt])
   @@index([userId, type, link])
+  @@index([senderId, createdAt])
+  @@index([batchKey])
 }
 
 model PushSubscription {

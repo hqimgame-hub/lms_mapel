@@ -20,6 +20,8 @@ export interface NotifyUsersPayload {
     link?: string | null;
     sendPush?: boolean;
     uniqueTag?: boolean;
+    senderId?: string | null;
+    batchKey?: string | null;
 }
 
 export interface NotifyUsersResult {
@@ -74,6 +76,8 @@ export async function notifyUsers(payload: NotifyUsersPayload): Promise<NotifyUs
         // 1. Simpan ke database untuk In-App Notification Bell
         const data = uniqueUserIds.map((userId) => ({
             userId,
+            senderId: payload.senderId ?? null,
+            batchKey: payload.batchKey ?? null,
             title: payload.title,
             message: payload.message,
             type: payload.type,

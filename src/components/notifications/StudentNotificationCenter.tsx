@@ -15,10 +15,10 @@ import {
     Megaphone,
     FileQuestion,
     ArrowRight,
+    Check,
 } from 'lucide-react';
 import {
     markNotificationAsRead,
-    markAllNotificationsAsRead,
     type NotificationItemDTO,
 } from '@/actions/notifications';
 
@@ -47,12 +47,13 @@ export function StudentNotificationCenter({
     recentAnnouncements,
 }: {
     initialUnread: NotificationItemDTO[];
-    recentAnnouncements: { id: string; title: string; message: string; createdAt: string }[];
+    recentAnnouncements: NotificationItemDTO[];
 }) {
     const router = useRouter();
     const [unread, setUnread] = useState<NotificationItemDTO[]>(initialUnread);
+    const [announcements, setAnnouncements] = useState<NotificationItemDTO[]>(recentAnnouncements);
 
-    if (unread.length === 0 && recentAnnouncements.length === 0) {
+    if (unread.length === 0 && announcements.length === 0) {
         return null;
     }
 
@@ -64,13 +65,85 @@ export function StudentNotificationCenter({
         }
     };
 
-    const handleMarkAll = async () => {
+    const handleMarkAllUpdates = async () => {
+        const targets = [...unread];
         setUnread([]);
-        await markAllNotificationsAsRead();
+        await Promise.all(targets.map((item) => markNotificationAsRead(item.id)));
+    };
+
+    const handleDismissAnnouncement = async (ann: NotificationItemDTO, navigate = false) => {
+        setAnnouncements((prev) => prev.filter((a) => a.id !== ann.id));
+        await markNotificationAsRead(ann.id);
+        if (navigate && ann.link && ann.link !== '/student') {
+            router.push(ann.link);
+        }
     };
 
     return (
         <div className="space-y-4">
+            {announcements.length > 0 && (
+                <div className="bg-sky-50/70 dark:bg-sky-500/10 border border-sky-200/70 dark:border-sky-500/20 rounded-[1.75rem] p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-sky-700 dark:text-sky-300">
+                        <div className="flex items-center gap-2">
+                            <Megaphone size={18} />
+                            <h2 className="text-sm font-black uppercase tracking-wider">
+                                Pengumuman Terbaru ({announcements.length})
+                            </h2>
+                        </div>
+                        <span className="text-[10px] font-bold opacity-75">
+                            Klik centang untuk sembunyikan dari beranda
+                        </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {announcements.map((ann) => {
+                            const hasTargetLink = Boolean(ann.link && ann.link !== '/student');
+                            return (
+                                <div
+                                    key={ann.id}
+                                    className="bg-white/95 dark:bg-slate-900/90 border border-sky-100 dark:border-sky-500/20 rounded-2xl p-4 flex flex-col justify-between gap-2.5"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="space-y-1 min-w-0">
+                                            <p className="text-xs font-black text-slate-800 dark:text-white leading-snug">
+                                                {ann.title.replace(/^Pengumuman:\s*/i, '')}
+                                            </p>
+                                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                                {ann.message}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDismissAnnouncement(ann, false)}
+                                            className="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-500/30 transition-colors flex-shrink-0"
+                                            title="Tandai sudah dibaca (tetap tersimpan di Lonceng)"
+                                        >
+                                            <Check size={14} />
+                                        </button>
+                                    </div>
+                                    <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800/80 text-[10px] text-slate-400 font-semibold">
+                                        <span>
+                                            {formatDistanceToNow(new Date(ann.createdAt), {
+                                                addSuffix: true,
+                                                locale: idLocale,
+                                            })}
+                                        </span>
+                                        {hasTargetLink && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDismissAnnouncement(ann, true)}
+                                                className="inline-flex items-center gap-1 text-primary font-black hover:underline"
+                                            >
+                                                Buka Tugas <ArrowRight size={11} />
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
             {unread.length > 0 && (
                 <div className="bg-white dark:bg-slate-900 border border-blue-100 dark:border-blue-500/20 rounded-[1.75rem] p-5 shadow-sm space-y-3">
                     <div className="flex items-center justify-between gap-3">
@@ -82,7 +155,7 @@ export function StudentNotificationCenter({
                         </div>
                         <button
                             type="button"
-                            onClick={handleMarkAll}
+                            onClick={handleMarkAllUpdates}
                             className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-primary dark:text-slate-400 transition-colors"
                         >
                             <CheckCheck size={14} />
@@ -127,38 +200,6 @@ export function StudentNotificationCenter({
                                 </button>
                             );
                         })}
-                    </div>
-                </div>
-            )}
-
-            {recentAnnouncements.length > 0 && (
-                <div className="bg-sky-50/70 dark:bg-sky-500/10 border border-sky-200/70 dark:border-sky-500/20 rounded-[1.75rem] p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300">
-                        <Megaphone size={18} />
-                        <h2 className="text-sm font-black uppercase tracking-wider">Pengumuman Terbaru</h2>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        {recentAnnouncements.map((ann) => (
-                            <div
-                                key={ann.id}
-                                className="bg-white/90 dark:bg-slate-900/80 border border-sky-100 dark:border-sky-500/20 rounded-2xl p-4 space-y-1"
-                            >
-                                <p className="text-xs font-black text-slate-800 dark:text-white line-clamp-1">
-                                    {ann.title.replace(/^Pengumuman:\s*/i, '')}
-                                </p>
-                                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                                    {ann.message}
-                                </p>
-                                <p className="text-[10px] text-slate-400 font-medium pt-1">
-                                    {new Date(ann.createdAt).toLocaleDateString('id-ID', {
-                                        day: 'numeric',
-                                        month: 'short',
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                    })}
-                                </p>
-                            </div>
-                        ))}
                     </div>
                 </div>
             )}

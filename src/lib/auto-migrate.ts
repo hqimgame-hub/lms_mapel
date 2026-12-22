@@ -26,6 +26,8 @@ export async function ensureNotificationTables() {
             CREATE TABLE IF NOT EXISTS "Notification" (
                 "id" TEXT NOT NULL,
                 "userId" TEXT NOT NULL,
+                "senderId" TEXT,
+                "batchKey" TEXT,
                 "title" TEXT NOT NULL,
                 "message" TEXT NOT NULL,
                 "type" TEXT NOT NULL,
@@ -35,6 +37,8 @@ export async function ensureNotificationTables() {
                 CONSTRAINT "Notification_pkey" PRIMARY KEY ("id")
             );
         `);
+        await prisma.$executeRawUnsafe(`ALTER TABLE "Notification" ADD COLUMN IF NOT EXISTS "senderId" TEXT;`);
+        await prisma.$executeRawUnsafe(`ALTER TABLE "Notification" ADD COLUMN IF NOT EXISTS "batchKey" TEXT;`);
         await prisma.$executeRawUnsafe(`
             CREATE TABLE IF NOT EXISTS "PushSubscription" (
                 "id" TEXT NOT NULL,
@@ -49,6 +53,8 @@ export async function ensureNotificationTables() {
         `);
         await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Notification_userId_isRead_createdAt_idx" ON "Notification"("userId", "isRead", "createdAt");`);
         await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Notification_userId_type_link_idx" ON "Notification"("userId", "type", "link");`);
+        await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Notification_senderId_createdAt_idx" ON "Notification"("senderId", "createdAt");`);
+        await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Notification_batchKey_idx" ON "Notification"("batchKey");`);
         await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "PushSubscription_endpoint_key" ON "PushSubscription"("endpoint");`);
         await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "PushSubscription_userId_idx" ON "PushSubscription"("userId");`);
         await prisma.$executeRawUnsafe(`
