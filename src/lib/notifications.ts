@@ -19,6 +19,16 @@ export interface NotifyUsersPayload {
     type: NotificationType;
     link?: string | null;
     sendPush?: boolean;
+    uniqueTag?: boolean;
+}
+
+export interface NotifyUsersResult {
+    inAppCount: number;
+    pushSentCount: number;
+    pushFailedCount: number;
+    subscriptionCount: number;
+    vapidConfigured: boolean;
+    pushErrors: string[];
 }
 
 let vapidInitialized = false;
@@ -43,14 +53,20 @@ function configureWebPush(): boolean {
  * Menyimpan notifikasi In-App ke database dan mengirim Web Push ke perangkat pengguna yang mengizinkan.
  * Aman terhadap kegagalan parsial dan otomatis membersihkan subscription browser yang kadaluarsa.
  */
-export async function notifyUsers(payload: NotifyUsersPayload): Promise<{
-    inAppCount: number;
-    pushSentCount: number;
-}> {
+export async function notifyUsers(payload: NotifyUsersPayload): Promise<NotifyUsersResult> {
     const uniqueUserIds = Array.from(new Set(payload.userIds.filter(Boolean)));
     if (uniqueUserIds.length === 0) {
-        return { inAppCount: 0, pushSentCount: 0 };
+        return {
+            inAppCount: 0,
+            pushSentCount: 0,
+            pushFailedCount: 0,
+            subscriptionCount: 0,
+            vapidConfigured: configureWebPush(),
+            pushErrors: [],
+        };
     }
+
+    const vapidConfigured = configureWebPush();
 
     try {
         await ensureNotificationTables();
@@ -68,18 +84,27 @@ export async function notifyUsers(payload: NotifyUsersPayload): Promise<{
 
         // 2. Kirim Web Push (jika diminta dan VAPID key tersedia)
         let pushSentCount = 0;
-        if (payload.sendPush !== false && configureWebPush()) {
+        let pushFailedCount = 0;
+        let subscriptionCount = 0;
+        const pushErrors: string[] = [];
+
+        if (payload.sendPush !== false && vapidConfigured) {
             const subscriptions = await prisma.pushSubscription.findMany({
                 where: { userId: { in: uniqueUserIds } },
                 select: { id: true, endpoint: true, p256dh: true, auth: true },
             });
+            subscriptionCount = subscriptions.length;
 
             if (subscriptions.length > 0) {
+                const tag = payload.uniqueTag
+                    ? `${payload.type}-${Date.now()}`
+                    : `${payload.type}-${payload.link || 'general'}`;
+
                 const pushBody = JSON.stringify({
                     title: payload.title,
                     body: payload.message,
                     url: payload.link || '/student',
-                    tag: `${payload.type}-${payload.link || 'general'}`,
+                    tag,
                 });
 
                 const expiredIds: string[] = [];
@@ -106,11 +131,18 @@ export async function notifyUsers(payload: NotifyUsersPayload): Promise<{
                         if (res.status === 'fulfilled') {
                             pushSentCount++;
                         } else {
-                            const statusCode = (res.reason as { statusCode?: number })?.statusCode;
+                            pushFailedCount++;
+                            const errObj = res.reason as { statusCode?: number; body?: string; message?: string };
+                            const statusCode = errObj?.statusCode;
                             if (statusCode === 404 || statusCode === 410) {
                                 expiredIds.push(batch[idx].id);
+                                pushErrors.push(`Token perangkat kadaluarsa (${statusCode})`);
                             } else {
-                                console.warn('[WebPush] Gagal kirim ke endpoint:', statusCode || res.reason);
+                                const detail = statusCode
+                                    ? `HTTP ${statusCode}${errObj?.body ? `: ${String(errObj.body).slice(0, 80)}` : ''}`
+                                    : errObj?.message || 'Unknown push error';
+                                pushErrors.push(detail);
+                                console.warn('[WebPush] Gagal kirim ke endpoint:', detail);
                             }
                         }
                     });
@@ -124,10 +156,24 @@ export async function notifyUsers(payload: NotifyUsersPayload): Promise<{
             }
         }
 
-        return { inAppCount: uniqueUserIds.length, pushSentCount };
+        return {
+            inAppCount: uniqueUserIds.length,
+            pushSentCount,
+            pushFailedCount,
+            subscriptionCount,
+            vapidConfigured,
+            pushErrors: Array.from(new Set(pushErrors)),
+        };
     } catch (error) {
         console.error('[notifyUsers] Gagal memproses notifikasi:', error);
-        return { inAppCount: 0, pushSentCount: 0 };
+        return {
+            inAppCount: 0,
+            pushSentCount: 0,
+            pushFailedCount: 0,
+            subscriptionCount: 0,
+            vapidConfigured,
+            pushErrors: [error instanceof Error ? error.message : 'Database error'],
+        };
     }
 }
 
@@ -140,7 +186,7 @@ export async function notifyCourseStudents(params: {
     message: string;
     type: NotificationType;
     link?: string | null;
-}) {
+}): Promise<NotifyUsersResult> {
     try {
         const course = await prisma.course.findUnique({
             where: { id: params.courseId },
@@ -156,7 +202,16 @@ export async function notifyCourseStudents(params: {
         });
 
         const studentIds = course?.class?.students.map((s) => s.userId) ?? [];
-        if (studentIds.length === 0) return { inAppCount: 0, pushSentCount: 0 };
+        if (studentIds.length === 0) {
+            return {
+                inAppCount: 0,
+                pushSentCount: 0,
+                pushFailedCount: 0,
+                subscriptionCount: 0,
+                vapidConfigured: configureWebPush(),
+                pushErrors: [],
+            };
+        }
 
         return notifyUsers({
             userIds: studentIds,
@@ -167,6 +222,13 @@ export async function notifyCourseStudents(params: {
         });
     } catch (error) {
         console.error('[notifyCourseStudents] Error:', error);
-        return { inAppCount: 0, pushSentCount: 0 };
+        return {
+            inAppCount: 0,
+            pushSentCount: 0,
+            pushFailedCount: 0,
+            subscriptionCount: 0,
+            vapidConfigured: configureWebPush(),
+            pushErrors: [],
+        };
     }
 }

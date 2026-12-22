@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
         title: 'Notifikasi LMS',
         body: 'Ada pembaruan baru di LMS Anda.',
         url: '/student',
-        tag: 'lms-notification',
+        tag: `lms-notification-${Date.now()}`,
     };
 
     try {
@@ -27,9 +27,9 @@ self.addEventListener('push', (event) => {
         self.registration.showNotification(payload.title, {
             body: payload.body,
             icon: '/images/logo-light.png',
-            badge: '/favicon.ico',
-            tag: payload.tag || 'lms-notification',
+            tag: payload.tag || `lms-notification-${Date.now()}`,
             renotify: true,
+            vibrate: [150, 80, 150],
             data: { url: payload.url || '/student' },
         })
     );
@@ -42,10 +42,8 @@ self.addEventListener('notificationclick', (event) => {
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
             for (const client of clientList) {
-                if ('focus' in client) {
-                    if (client.url.includes(targetUrl)) {
-                        return client.focus();
-                    }
+                if ('focus' in client && client.url.includes(targetUrl)) {
+                    return client.focus();
                 }
             }
             if (self.clients.openWindow) {

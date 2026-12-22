@@ -8,14 +8,14 @@ import {
     AlertCircle,
     BookOpen,
     ArrowRight,
-    RotateCcw,
-    Megaphone
+    RotateCcw
 } from "lucide-react";
 import Link from "next/link";
 import { getActiveTutorials } from "@/actions/tutorials";
 import { TutorialButton } from "@/components/tutorial/TutorialButton";
 import { PushPromptBanner } from "@/components/notifications/PushPromptBanner";
-import { getRecentAnnouncements } from "@/actions/notifications";
+import { StudentNotificationCenter } from "@/components/notifications/StudentNotificationCenter";
+import { getStudentDashboardFeed } from "@/actions/notifications";
 
 export default async function StudentDashboardPage() {
     const session = await getSession();
@@ -51,8 +51,8 @@ export default async function StudentDashboardPage() {
     const currentClass = enrollment.class;
     const student = { name: session.user.name || 'Siswa' };
 
-    // 2. Fetch assignments, submissions (excluding heavy tempFile), tutorials, and recent announcements in parallel
-    const [rawAssignments, rawSubmissions, tutorials, recentAnnouncements] = await Promise.all([
+    // 2. Fetch assignments, submissions (excluding heavy tempFile), tutorials, and notification feed in parallel
+    const [rawAssignments, rawSubmissions, tutorials, notificationFeed] = await Promise.all([
         prisma.assignment.findMany({
             where: {
                 published: true,
@@ -80,7 +80,7 @@ export default async function StudentDashboardPage() {
             }
         }),
         getActiveTutorials('DASHBOARD'),
-        getRecentAnnouncements(3, 3),
+        getStudentDashboardFeed(),
     ]);
 
     const submissionMap = new Map(rawSubmissions.map(s => [s.assignmentId, s]));
@@ -128,38 +128,11 @@ export default async function StudentDashboardPage() {
             {/* Push Notification Opt-in Banner */}
             <PushPromptBanner />
 
-            {/* Recent Announcements */}
-            {recentAnnouncements.length > 0 && (
-                <div className="bg-sky-50/70 dark:bg-sky-500/10 border border-sky-200/70 dark:border-sky-500/20 rounded-[1.75rem] p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300">
-                        <Megaphone size={18} />
-                        <h2 className="text-sm font-black uppercase tracking-wider">Pengumuman Terbaru</h2>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        {recentAnnouncements.map((ann) => (
-                            <div
-                                key={ann.id}
-                                className="bg-white/90 dark:bg-slate-900/80 border border-sky-100 dark:border-sky-500/20 rounded-2xl p-4 space-y-1"
-                            >
-                                <p className="text-xs font-black text-slate-800 dark:text-white line-clamp-1">
-                                    {ann.title.replace(/^Pengumuman:\s*/i, '')}
-                                </p>
-                                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                                    {ann.message}
-                                </p>
-                                <p className="text-[10px] text-slate-400 font-medium pt-1">
-                                    {new Date(ann.createdAt).toLocaleDateString('id-ID', {
-                                        day: 'numeric',
-                                        month: 'short',
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                    })}
-                                </p>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
+            {/* Unread Notifications & Recent Announcements */}
+            <StudentNotificationCenter
+                initialUnread={notificationFeed.unreadNotifications}
+                recentAnnouncements={notificationFeed.recentAnnouncements}
+            />
 
             {/* Tutorial Banner (Card Variant) */}
             {tutorials.length > 0 && (

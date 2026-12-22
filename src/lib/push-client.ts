@@ -13,6 +13,14 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
     return outputArray;
 }
 
+function uint8ArraysEqual(a: Uint8Array, b: Uint8Array): boolean {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+    }
+    return true;
+}
+
 export function isPushSupported(): boolean {
     if (typeof window === 'undefined') return false;
     return (
@@ -21,6 +29,25 @@ export function isPushSupported(): boolean {
         'Notification' in window &&
         Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY)
     );
+}
+
+export function getPushUnsupportedReason(): string {
+    if (typeof window === 'undefined') return '';
+    if (!window.isSecureContext) {
+        return 'Notifikasi perangkat hanya aktif melalui koneksi HTTPS.';
+    }
+    if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
+        return 'Kunci Web Push server belum terpasang pada build ini.';
+    }
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua);
+    if (isIOS && !('PushManager' in window)) {
+        return 'Di iPhone/iPad, instal LMS ke Layar Utama (Add to Home Screen) agar pop-up aktif.';
+    }
+    if (!('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator)) {
+        return 'Browser ini tidak mendukung pop-up perangkat. Buka melalui Google Chrome untuk mengaktifkannya.';
+    }
+    return '';
 }
 
 export async function getActivePushSubscription(): Promise<PushSubscription | null> {
@@ -39,7 +66,7 @@ export async function enableWebPush(): Promise<{ success: boolean; message: stri
     if (!isPushSupported()) {
         return {
             success: false,
-            message: 'Browser atau perangkat ini tidak mendukung notifikasi push (atau VAPID key belum diatur).',
+            message: getPushUnsupportedReason() || 'Browser atau perangkat ini tidak mendukung notifikasi push.',
         };
     }
 
@@ -50,22 +77,35 @@ export async function enableWebPush(): Promise<{ success: boolean; message: stri
                 success: false,
                 message:
                     permission === 'denied'
-                        ? 'Izin notifikasi ditolak di browser. Aktifkan melalui pengaturan situs pada browser Anda.'
-                        : 'Izin notifikasi belum diberikan.',
+                        ? 'Izin notifikasi ditolak di browser. Aktifkan melalui ikon gembok/setelan situs di Chrome.'
+                        : 'Izin notifikasi belum diberikan oleh browser.',
             };
         }
 
         const reg = await navigator.serviceWorker.register('/sw.js');
         await navigator.serviceWorker.ready;
 
-        const existing = await reg.pushManager.getSubscription();
-        const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!;
-        const sub =
-            existing ||
-            (await reg.pushManager.subscribe({
+        const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!.trim();
+        const desiredAppKey = urlBase64ToUint8Array(vapidKey);
+
+        let sub = await reg.pushManager.getSubscription();
+
+        // Jika subscription lama memakai VAPID key berbeda, perbarui subscription
+        if (sub?.options?.applicationServerKey) {
+            const existingKey = new Uint8Array(sub.options.applicationServerKey);
+            if (!uint8ArraysEqual(existingKey, desiredAppKey)) {
+                await deletePushSubscription(sub.endpoint).catch(() => {});
+                await sub.unsubscribe().catch(() => {});
+                sub = null;
+            }
+        }
+
+        if (!sub) {
+            sub = await reg.pushManager.subscribe({
                 userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(vapidKey) as BufferSource,
-            }));
+                applicationServerKey: desiredAppKey as BufferSource,
+            });
+        }
 
         const json = sub.toJSON();
         if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {

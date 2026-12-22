@@ -18,6 +18,7 @@ import {
     BellOff,
     Send,
     Loader2,
+    Info,
 } from 'lucide-react';
 import {
     getMyNotifications,
@@ -28,6 +29,7 @@ import {
 } from '@/actions/notifications';
 import {
     isPushSupported,
+    getPushUnsupportedReason,
     getActivePushSubscription,
     enableWebPush,
     disableWebPush,
@@ -67,9 +69,10 @@ export function NotificationBell({
     const [isRefreshing, setIsRefreshing] = useState(false);
 
     const [pushSupported, setPushSupported] = useState(false);
+    const [unsupportedReason, setUnsupportedReason] = useState('');
     const [pushEnabled, setPushEnabled] = useState(false);
     const [pushLoading, setPushLoading] = useState(false);
-    const [pushFeedback, setPushFeedback] = useState<string | null>(null);
+    const [pushFeedback, setPushFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -91,6 +94,8 @@ export function NotificationBell({
             getActivePushSubscription().then((sub) => {
                 setPushEnabled(Boolean(sub));
             });
+        } else {
+            setUnsupportedReason(getPushUnsupportedReason());
         }
     }, []);
 
@@ -154,11 +159,11 @@ export function NotificationBell({
             if (pushEnabled) {
                 const res = await disableWebPush();
                 if (res.success) setPushEnabled(false);
-                setPushFeedback(res.message);
+                setPushFeedback({ ok: res.success, text: res.message });
             } else {
                 const res = await enableWebPush();
                 if (res.success) setPushEnabled(true);
-                setPushFeedback(res.message);
+                setPushFeedback({ ok: res.success, text: res.message });
             }
         } finally {
             setPushLoading(false);
@@ -170,7 +175,7 @@ export function NotificationBell({
         setPushFeedback(null);
         try {
             const res = await sendTestPushNotification();
-            setPushFeedback(res.message);
+            setPushFeedback({ ok: res.success, text: res.message });
             await refreshNotifications();
         } finally {
             setPushLoading(false);
@@ -194,7 +199,7 @@ export function NotificationBell({
             </button>
 
             {isOpen && (
-                <div className="absolute right-0 mt-2 w-[340px] sm:w-[390px] bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed left-3 right-3 top-[4.25rem] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[390px] bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
                     {/* Header */}
                     <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -219,7 +224,7 @@ export function NotificationBell({
                     </div>
 
                     {/* Web Push Device Control */}
-                    {pushSupported && (
+                    {pushSupported ? (
                         <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 text-xs">
@@ -260,12 +265,23 @@ export function NotificationBell({
                                 </div>
                             </div>
                             {pushFeedback && (
-                                <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                                    {pushFeedback}
+                                <p
+                                    className={`text-[11px] font-semibold leading-snug ${
+                                        pushFeedback.ok
+                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                            : 'text-red-600 dark:text-red-400'
+                                    }`}
+                                >
+                                    {pushFeedback.text}
                                 </p>
                             )}
                         </div>
-                    )}
+                    ) : unsupportedReason ? (
+                        <div className="px-4 py-2 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                            <Info size={13} className="flex-shrink-0 mt-0.5 text-slate-400" />
+                            <span>{unsupportedReason}</span>
+                        </div>
+                    ) : null}
 
                     {/* List */}
                     <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-50 dark:divide-slate-800/80">

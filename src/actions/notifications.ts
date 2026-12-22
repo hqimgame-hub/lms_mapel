@@ -61,37 +61,66 @@ export async function getMyNotifications(limit = 20): Promise<{
     }
 }
 
-export async function getRecentAnnouncements(days = 3, limit = 3): Promise<
-    { id: string; title: string; message: string; createdAt: string }[]
-> {
+export async function getStudentDashboardFeed(): Promise<{
+    unreadNotifications: NotificationItemDTO[];
+    recentAnnouncements: { id: string; title: string; message: string; createdAt: string }[];
+}> {
     const session = await auth();
-    if (!session?.user?.id) return [];
+    if (!session?.user?.id) {
+        return { unreadNotifications: [], recentAnnouncements: [] };
+    }
 
     try {
         await ensureNotificationTables();
-        const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-        const rows = await prisma.notification.findMany({
-            where: {
-                userId: session.user.id,
-                type: 'ANNOUNCEMENT',
-                createdAt: { gte: since },
-            },
-            orderBy: { createdAt: 'desc' },
-            take: limit,
-            select: {
-                id: true,
-                title: true,
-                message: true,
-                createdAt: true,
-            },
-        });
-        return rows.map((r) => ({
-            ...r,
-            createdAt: r.createdAt.toISOString(),
-        }));
+        const since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+        const [unread, announcements] = await Promise.all([
+            prisma.notification.findMany({
+                where: {
+                    userId: session.user.id,
+                    isRead: false,
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 6,
+                select: {
+                    id: true,
+                    title: true,
+                    message: true,
+                    type: true,
+                    link: true,
+                    isRead: true,
+                    createdAt: true,
+                },
+            }),
+            prisma.notification.findMany({
+                where: {
+                    userId: session.user.id,
+                    type: 'ANNOUNCEMENT',
+                    createdAt: { gte: since },
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 3,
+                select: {
+                    id: true,
+                    title: true,
+                    message: true,
+                    createdAt: true,
+                },
+            }),
+        ]);
+
+        return {
+            unreadNotifications: unread.map((n) => ({
+                ...n,
+                createdAt: n.createdAt.toISOString(),
+            })),
+            recentAnnouncements: announcements.map((a) => ({
+                ...a,
+                createdAt: a.createdAt.toISOString(),
+            })),
+        };
     } catch (error) {
-        console.error('[getRecentAnnouncements] Error:', error);
-        return [];
+        console.error('[getStudentDashboardFeed] Error:', error);
+        return { unreadNotifications: [], recentAnnouncements: [] };
     }
 }
 
@@ -207,14 +236,34 @@ export async function sendTestPushNotification(): Promise<{ success: boolean; me
         type: 'ANNOUNCEMENT',
         link: session.user.role === 'STUDENT' ? '/student' : '/dashboard',
         sendPush: true,
+        uniqueTag: true,
     });
 
-    if (res.pushSentCount > 0) {
-        return { success: true, message: 'Notifikasi tes berhasil dikirim ke perangkat ini!' };
+    if (!res.vapidConfigured) {
+        return {
+            success: false,
+            message: 'Kunci VAPID server (VAPID_PRIVATE_KEY) belum terpasang di Environment Variables.',
+        };
     }
+
+    if (res.subscriptionCount === 0) {
+        return {
+            success: false,
+            message: 'Perangkat ini belum terdaftar di server. Klik "Matikan" lalu "Aktifkan" ulang.',
+        };
+    }
+
+    if (res.pushSentCount > 0) {
+        return {
+            success: true,
+            message: `Terkirim ke ${res.pushSentCount} perangkat! Cek bilah atas layar jika pop-up tidak mengambang saat tab dibuka.`,
+        };
+    }
+
+    const errDetail = res.pushErrors[0] || 'Push ditolak oleh layanan browser';
     return {
-        success: true,
-        message: 'Notifikasi masuk ke lonceng web. Pastikan izin notifikasi browser & VAPID aktif untuk pop-up perangkat.',
+        success: false,
+        message: `Gagal kirim push (${errDetail}). Periksa kecocokan VAPID_PRIVATE_KEY & NEXT_PUBLIC_VAPID_PUBLIC_KEY di Vercel lalu Redeploy.`,
     };
 }
 

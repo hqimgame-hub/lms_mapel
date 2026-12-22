@@ -19,7 +19,7 @@ export async function Header() {
                     userName={session?.user?.name}
                     userEmail={session?.user?.email}
                 />
-                <div className="text-xl font-black text-slate-800 dark:text-slate-200 tracking-tight">
+                <div className="text-base sm:text-xl font-black text-slate-800 dark:text-slate-200 tracking-tight truncate">
                     {session?.user?.role === 'TEACHER' ? 'Dashboard Guru' : session?.user?.role === 'STUDENT' ? 'Dashboard Siswa' : 'Dashboard Admin'}
                 </div>
             </div>
