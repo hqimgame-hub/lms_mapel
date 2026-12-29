@@ -32,7 +32,7 @@ export async function Sidebar() {
                 <div className="text-[9px] font-black text-primary/40 dark:text-primary/30 uppercase tracking-[0.3em] mt-2 ml-0.5">Digital Learning Platform</div>
             </div>
 
-            <nav className="flex flex-col gap-2">
+            <nav className="flex flex-col gap-2 flex-1 min-h-0 overflow-y-auto pr-1">
                 <NavItem href="/dashboard" icon={<Home size={20} />} label="Beranda" />
 
                 {role === 'ADMIN' && (
@@ -80,7 +80,7 @@ export async function Sidebar() {
                 )}
             </nav>
 
-            <div className="mt-auto pt-6 border-t dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 mb-0 transition-colors">
+            <div className="mt-4 pt-6 border-t dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 mb-0 transition-colors shrink-0">
                 <div className="px-2">
                     <div className="text-sm font-medium truncate dark:text-slate-200">{session?.user?.name || session?.user?.email}</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 capitalize mb-3">{role?.toLowerCase()}</div>
