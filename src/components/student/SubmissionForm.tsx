@@ -14,10 +14,9 @@ interface SubmissionFormProps {
     status?: string; // DRAFT or SUBMITTED etc
     dueDate: Date;
     enableDriveUpload?: boolean;
-    aiReviewEnabled?: boolean;
 }
 
-export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, initialFileName, initialTempFileName, status, dueDate, enableDriveUpload, aiReviewEnabled }: SubmissionFormProps) {
+export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, initialFileName, initialTempFileName, status, dueDate, enableDriveUpload }: SubmissionFormProps) {
     const router = useRouter();
     const [state, formAction, isPending] = useActionState(saveSubmission, { message: '', success: false, tempFileName: null });
     const [showShare, setShowShare] = useState(false);
@@ -203,15 +202,6 @@ export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, i
                 <input type="hidden" name="driveFileId" value={driveFileId} />
                 <input type="hidden" name="fileMimeType" value={fileMimeType} />
                 <input type="hidden" name="action" value={submitActionType} />
-
-                {aiReviewEnabled && !isLocked && (
-                    <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 flex items-start gap-2.5 text-xs text-indigo-700 dark:text-indigo-300 font-medium leading-relaxed">
-                        <AlertCircle size={15} className="shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
-                        <span>
-                            Tugas ini menggunakan bantuan pemeriksaan awal AI berdasarkan kisi-kisi guru. <strong>Nilai akhir tetap ditentukan sepenuhnya oleh guru.</strong>
-                        </span>
-                    </div>
-                )}
 
                 {/* Direct Google Drive Upload Feature (Teacher Enabled) */}
                 {enableDriveUpload && !isLocked && (

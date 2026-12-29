@@ -225,8 +225,8 @@ export function RubricEditor({
                                         </span>
                                         <span className="text-xs text-slate-500 dark:text-slate-400 block">
                                             {hasActiveAiKey
-                                                ? `Menggunakan ${aiProviderLabel || 'API Key Anda'}. Nilai akhir tetap Anda yang menentukan.`
-                                                : 'Aktifkan setelah mengisi API Key di Pengaturan AI.'}
+                                                ? `Menggunakan ${aiProviderLabel || 'API Key Anda'}. Nilai tidak akan langsung tampil ke siswa sebelum Anda meninjau dan menyetujuinya.`
+                                                : 'Aktifkan setelah mengisi API Key di Pengaturan AI. Penilaian akhir tetap ditentukan sepenuhnya oleh Anda.'}
                                         </span>
                                     </div>
                                 </label>

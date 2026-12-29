@@ -26,7 +26,7 @@ export default async function TeacherAiSettingsPage() {
                             Pengaturan AI Koreksi Otomatis
                         </h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mt-1 max-w-2xl leading-relaxed">
-                            Gunakan API Key pribadi Anda (Gemini, OpenAI, OpenRouter, atau provider lain) untuk mengaktifkan koreksi awal otomatis berdasarkan kisi-kisi. Penilaian akhir tetap sepenuhnya berada di tangan Anda.
+                            AI berfungsi sebagai <strong>asisten koreksi awal</strong> untuk membantu mempercepat pemeriksaan berdasarkan kisi-kisi menggunakan API Key pribadi Anda. <strong>Keputusan, penyesuaian, dan penilaian akhir sepenuhnya berada di tangan guru.</strong>
                         </p>
                     </div>
                 </div>

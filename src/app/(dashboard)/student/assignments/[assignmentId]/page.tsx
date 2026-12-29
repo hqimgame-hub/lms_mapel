@@ -144,7 +144,6 @@ export default async function StudentAssignmentPage({ params }: { params: Promis
                         initialTempFileName={submission?.tempFileName}
                         status={submission?.status}
                         enableDriveUpload={assignment.enableDriveUpload}
-                        aiReviewEnabled={assignment.aiReviewEnabled}
                     />
                 )}
             </div>

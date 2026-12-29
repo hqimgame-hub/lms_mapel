@@ -215,7 +215,7 @@ export function AiReviewDetailModal({
                                     Indikasi Kemiripan Tinggi ({similarity.topSimilarityPct}%)
                                 </div>
                                 <p className="text-[11px] text-rose-600/90 dark:text-rose-300/90 leading-relaxed">
-                                    Ditemukan kemiripan teks yang tinggi dengan pengumpulan siswa lain. Ini adalah <strong>indikasi awal</strong>—harap verifikasi manual sebelum menilai.
+                                    Ini merupakan <strong>indikasi awal kemiripan teks</strong>, bukan keputusan otomatis. Harap ditinjau terlebih dahulu oleh guru sebelum menilai.
                                 </p>
                                 <div className="space-y-1.5">
                                     {matches.map((m) => (
@@ -362,7 +362,8 @@ export function AiReviewDetailModal({
                 {/* Footer */}
                 <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-3 shrink-0">
                     <span className="text-[10px] font-bold text-slate-400">
-                        {aiReview?.modelUsed ? `Model: ${aiReview.modelUsed}` : 'Human-in-the-Loop: Guru menentukan nilai akhir.'}
+                        Hasil ini merupakan rekomendasi awal dari AI. Guru berhak menyetujui, mengubah, atau mengembalikan tugas.
+                        {aiReview?.modelUsed ? ` • ${aiReview.modelUsed}` : ''}
                     </span>
                     <button
                         type="button"

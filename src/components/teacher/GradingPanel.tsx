@@ -169,6 +169,7 @@ export function GradingPanel({
 
                     {hasAiDraft && (
                         <span
+                            title="Saran AI (belum final) — tinjau sebelum disetujui."
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black border ${
                                 aiReview!.confidence === 'LOW'
                                     ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-800'
