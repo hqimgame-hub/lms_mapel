@@ -5,6 +5,7 @@ import { SubmissionForm } from "@/components/student/SubmissionForm";
 import { format } from "date-fns";
 import Link from "next/link";
 import { MessageSquareQuote } from "lucide-react";
+import { ensureAiGradingTables } from "@/lib/auto-migrate";
 
 export default async function StudentAssignmentPage({ params }: { params: Promise<{ assignmentId: string }> }) {
     const { assignmentId } = await params;
@@ -13,6 +14,8 @@ export default async function StudentAssignmentPage({ params }: { params: Promis
     if (!session?.user?.id || session.user.role !== 'STUDENT') {
         redirect('/login');
     }
+
+    await ensureAiGradingTables();
 
     const assignment = await prisma.assignment.findUnique({
         where: { id: assignmentId },
@@ -141,6 +144,7 @@ export default async function StudentAssignmentPage({ params }: { params: Promis
                         initialTempFileName={submission?.tempFileName}
                         status={submission?.status}
                         enableDriveUpload={assignment.enableDriveUpload}
+                        aiReviewEnabled={assignment.aiReviewEnabled}
                     />
                 )}
             </div>

@@ -6,6 +6,8 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { ActionState } from "./types";
 import { notifyCourseStudents } from "@/lib/notifications";
+import { ensureAiGradingTables } from "@/lib/auto-migrate";
+import crypto from "crypto";
 
 const AssignmentSchema = z.object({
     title: z.string().min(3, "Title too short"),
@@ -39,7 +41,9 @@ export async function createAssignment(prevState: any, formData: FormData) {
     }
 
     try {
-        // Create assignments for all selected courses
+        await ensureAiGradingTables();
+        // Create assignments for all selected courses with a shared group ID for cross-class similarity detection
+        const assignmentGroupId = crypto.randomUUID();
         const createdAssignments = await Promise.all(validated.data.courseIds.map(courseId =>
             prisma.assignment.create({
                 data: {
@@ -52,6 +56,7 @@ export async function createAssignment(prevState: any, formData: FormData) {
                     attachmentUrl: validated.data.attachmentUrl || null,
                     enableDriveUpload: validated.data.enableDriveUpload,
                     driveFolderUrl: validated.data.driveFolderUrl || null,
+                    assignmentGroupId,
                 },
                 include: {
                     course: {

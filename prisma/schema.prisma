@@ -24,6 +24,7 @@ model User {
   enrollments        Enrollment[] // Student
   notifications      Notification[]
   pushSubscriptions  PushSubscription[]
+  aiSetting          TeacherAiSetting?
 
   @@index([role])
   @@index([name])
@@ -137,8 +138,18 @@ model Assignment {
   enableDriveUpload Boolean @default(false)
   driveFolderUrl    String?
 
+  // AI Auto-Grading & Similarity
+  aiReviewEnabled     Boolean   @default(false)
+  aiRubricJson        Json?
+  aiRubricSourceName  String?
+  aiGradingNotes      String?   @db.Text
+  aiRubricUpdatedAt   DateTime?
+  assignmentGroupId   String?
+  similarityThreshold Int       @default(80)
+
   @@index([courseId])
   @@index([published])
+  @@index([assignmentGroupId])
 }
 
 model Submission {
@@ -146,6 +157,11 @@ model Submission {
   content      String?          
   fileUrl      String?          // URL to the uploaded file
   fileName     String?          // Original name of the uploaded file
+  driveFileId  String?          // Google Drive file ID (from upload or parsed link)
+  sourceType   String?          // TEXT, DRIVE_UPLOAD, DRIVE_LINK, EXTERNAL_LINK, MIXED
+  fileMimeType String?          // MIME type of uploaded/linked file
+  extractedText String?         @db.Text // Cached clean text for similarity & reuse
+  extractedTextHash String?     // SHA-256 of normalized extracted text
   status       String           @default("DRAFT")
   submittedAt  DateTime?
   tempFile     String?          @db.Text // Base64 encoded file content (Draft only)
@@ -161,9 +177,66 @@ model Submission {
   assignmentId String
   assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
 
+  aiReview     SubmissionAiReview?
+  similarity   SubmissionSimilarity?
+
   @@unique([studentId, assignmentId])
   @@index([status])
   @@index([assignmentId])
+  @@index([extractedTextHash])
+}
+
+model TeacherAiSetting {
+  id              String    @id @default(cuid())
+  teacherId       String    @unique
+  teacher         User      @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  provider        String    @default("GEMINI") // GEMINI, OPENAI, OPENROUTER, OPENAI_COMPATIBLE
+  model           String    @default("gemini-2.5-flash")
+  customBaseUrl   String?
+  apiKeyEncrypted String    @db.Text
+  apiKeyHint      String
+  isEnabled       Boolean   @default(true)
+  lastTestedAt    DateTime?
+  lastTestStatus  String?   // OK, INVALID_KEY, QUOTA_EXCEEDED, ERROR
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model SubmissionAiReview {
+  id                String     @id @default(cuid())
+  submissionId      String     @unique
+  submission        Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  status            String     @default("PENDING") // PENDING, PROCESSING, DONE, NEEDS_ACCESS, UNSUPPORTED, FAILED
+  suggestedGrade    Int?
+  suggestedFeedback String?    @db.Text
+  breakdownJson     Json?
+  confidence        String?    // HIGH, MEDIUM, LOW
+  flagsJson         Json?
+  sourceSummary     String?
+  errorMessage      String?    @db.Text
+  modelUsed         String?
+  inputHash         String?
+  attemptCount      Int        @default(0)
+  reviewedAt        DateTime?
+  teacherAction     String?    // APPROVED_AS_IS, APPROVED_EDITED, RETURNED
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([status])
+}
+
+model SubmissionSimilarity {
+  id               String     @id @default(cuid())
+  submissionId     String     @unique
+  submission       Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  topSimilarityPct Int        @default(0)
+  isFlagged        Boolean    @default(false)
+  matchesJson      Json?
+  checkedAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([isFlagged])
+  @@index([topSimilarityPct])
 }
 
 model TutorialTopic {

@@ -5,12 +5,18 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { notifyUsers } from "@/lib/notifications";
 import { z } from "zod";
+import { after } from "next/server";
+import { enqueueAndRunAiReview } from "@/lib/ai/grading-runner";
+import { parseDriveLink } from "@/lib/drive";
+import { ensureAiGradingTables } from "@/lib/auto-migrate";
 
 const SubmissionSchema = z.object({
     assignmentId: z.string(),
     content: z.string().optional(),
     fileUrl: z.string().optional().nullable(),
     fileName: z.string().optional().nullable(),
+    driveFileId: z.string().optional().nullable(),
+    fileMimeType: z.string().optional().nullable(),
     action: z.enum(['DRAFT', 'SUBMIT']).optional().default('SUBMIT'),
 });
 
@@ -26,6 +32,8 @@ export async function saveSubmission(prevState: any, formData: FormData) {
         content: formData.get('content'),
         fileUrl: formData.get('fileUrl'),
         fileName: formData.get('fileName'),
+        driveFileId: formData.get('driveFileId'),
+        fileMimeType: formData.get('fileMimeType'),
         action: (rawAction === 'DRAFT' || rawAction === 'SUBMIT') ? rawAction : 'SUBMIT',
     };
 
@@ -35,7 +43,7 @@ export async function saveSubmission(prevState: any, formData: FormData) {
         return { message: "Invalid input", errors: validated.error.flatten().fieldErrors, success: false, tempFileName: null };
     }
 
-    const { assignmentId, content, fileUrl, fileName, action } = validated.data;
+    const { assignmentId, content, fileUrl, fileName, driveFileId, fileMimeType, action } = validated.data;
     const studentId = session.user.id;
 
     // Handle Backup File Upload
@@ -59,6 +67,7 @@ export async function saveSubmission(prevState: any, formData: FormData) {
     }
 
     try {
+        await ensureAiGradingTables();
         // Check if already submitted finalized
         const existing = await prisma.submission.findUnique({
             where: {
@@ -89,7 +98,18 @@ export async function saveSubmission(prevState: any, formData: FormData) {
 
         const shouldUseNewTempFile = tempFileBase64 !== undefined;
 
-        await prisma.submission.upsert({
+        const cleanDriveFileId = driveFileId?.trim() || parseDriveLink(finalFileUrl).id || existing?.driveFileId || null;
+        const cleanMimeType = fileMimeType?.trim() || existing?.fileMimeType || null;
+        const hasText = Boolean(content && content.trim().length > 0);
+        const hasFile = Boolean(finalFileUrl && finalFileUrl.trim().length > 0);
+        const parsedFinalLink = parseDriveLink(finalFileUrl);
+        const sourceType = hasText && hasFile
+            ? 'MIXED'
+            : hasFile
+                ? (driveFileId?.trim() ? 'DRIVE_UPLOAD' : (parsedFinalLink.kind === 'OTHER' || parsedFinalLink.kind === 'CANVA' ? 'EXTERNAL_LINK' : 'DRIVE_LINK'))
+                : 'TEXT';
+
+        const savedSubmission = await prisma.submission.upsert({
             where: {
                 studentId_assignmentId: { studentId, assignmentId }
             },
@@ -99,6 +119,9 @@ export async function saveSubmission(prevState: any, formData: FormData) {
                 content: content || '',
                 fileUrl: finalFileUrl || null,
                 fileName: finalFileName || null,
+                driveFileId: cleanDriveFileId,
+                fileMimeType: cleanMimeType,
+                sourceType,
                 status,
                 submittedAt,
                 // @ts-ignore: Prisms types might not update instantly in IDE cache
@@ -109,6 +132,9 @@ export async function saveSubmission(prevState: any, formData: FormData) {
                 content: content || '',
                 fileUrl: finalFileUrl,
                 fileName: finalFileName,
+                driveFileId: cleanDriveFileId,
+                fileMimeType: cleanMimeType,
+                sourceType,
                 status,
                 submittedAt: submittedAt || existing?.submittedAt,
                 // Only update tempFile if a new one is uploaded
@@ -118,6 +144,17 @@ export async function saveSubmission(prevState: any, formData: FormData) {
                 } : {})
             }
         });
+
+        // Trigger non-blocking AI review + similarity check after student receives instant success response.
+        if (action === 'SUBMIT') {
+            try {
+                after(async () => {
+                    await enqueueAndRunAiReview(savedSubmission.id);
+                });
+            } catch (afterErr) {
+                console.warn("[saveSubmission] Non-critical after() warning:", afterErr);
+            }
+        }
 
         // Revalidation should not fail the user's submission if DB write succeeded
         try {
@@ -230,6 +267,16 @@ export async function returnSubmission(submissionId: string, assignmentId: strin
             type: 'ASSIGNMENT_RETURNED',
             link: `/student/assignments/${updated.assignment.id}`,
         });
+
+        // Record teacher action on AI review if one existed (non-critical)
+        try {
+            await prisma.submissionAiReview.updateMany({
+                where: { submissionId },
+                data: { teacherAction: 'RETURNED' },
+            });
+        } catch {
+            // Non-critical
+        }
 
         console.log(`Successfully updated submission status to RETURNED for ${updated.id}`);
 

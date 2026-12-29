@@ -47,6 +47,22 @@ export async function gradeSubmission(prevState: any, formData: FormData) {
     }
 
     try {
+        const ownershipCheck = await prisma.submission.findUnique({
+            where: { id: validated.data.submissionId },
+            select: {
+                assignment: {
+                    select: {
+                        course: { select: { teacherId: true } },
+                    },
+                },
+                aiReview: { select: { id: true, suggestedGrade: true, status: true } },
+            },
+        });
+
+        if (!ownershipCheck || ownershipCheck.assignment.course.teacherId !== session.user.id) {
+            return { message: "Akses ditolak", success: false };
+        }
+
         const updatePayload: any = {
             grade: validated.data.grade,
             feedback: validated.data.feedback?.trim() || null,
@@ -78,6 +94,21 @@ export async function gradeSubmission(prevState: any, formData: FormData) {
                 }
             }
         });
+
+        if (ownershipCheck.aiReview?.status === 'DONE') {
+            const action =
+                ownershipCheck.aiReview.suggestedGrade === validated.data.grade
+                    ? 'APPROVED_AS_IS'
+                    : 'APPROVED_EDITED';
+            try {
+                await prisma.submissionAiReview.update({
+                    where: { submissionId: validated.data.submissionId },
+                    data: { teacherAction: action },
+                });
+            } catch {
+                // Non-critical tracking
+            }
+        }
 
         await notifyUsers({
             userIds: [graded.studentId],

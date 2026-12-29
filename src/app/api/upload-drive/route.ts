@@ -84,7 +84,8 @@ export async function POST(req: NextRequest) {
                         success: true,
                         fileUrl: appsResult.fileUrl,
                         fileName: appsResult.fileName || file.name,
-                        fileId: appsResult.fileId
+                        fileId: appsResult.fileId || null,
+                        mimeType: file.type || "application/octet-stream",
                     });
                 } else if (appsResult && (appsResult.error || appsResult.message)) {
                     const appsErr = appsResult.error || appsResult.message;
@@ -115,7 +116,8 @@ export async function POST(req: NextRequest) {
                                     success: true,
                                     fileUrl: retryResult.fileUrl,
                                     fileName: retryResult.fileName || file.name,
-                                    fileId: retryResult.fileId
+                                    fileId: retryResult.fileId || null,
+                                    mimeType: file.type || "application/octet-stream",
                                 });
                             }
                         } catch (retryErr) {
@@ -156,7 +158,8 @@ export async function POST(req: NextRequest) {
             success: true,
             fileUrl: driveResult.webViewLink,
             fileName: file.name,
-            fileId: driveResult.id
+            fileId: driveResult.id || null,
+            mimeType: file.type || "application/octet-stream",
         });
 
     } catch (error: any) {

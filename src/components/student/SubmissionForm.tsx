@@ -14,9 +14,10 @@ interface SubmissionFormProps {
     status?: string; // DRAFT or SUBMITTED etc
     dueDate: Date;
     enableDriveUpload?: boolean;
+    aiReviewEnabled?: boolean;
 }
 
-export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, initialFileName, initialTempFileName, status, dueDate, enableDriveUpload }: SubmissionFormProps) {
+export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, initialFileName, initialTempFileName, status, dueDate, enableDriveUpload, aiReviewEnabled }: SubmissionFormProps) {
     const router = useRouter();
     const [state, formAction, isPending] = useActionState(saveSubmission, { message: '', success: false, tempFileName: null });
     const [showShare, setShowShare] = useState(false);
@@ -36,6 +37,8 @@ export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, i
     // File states
     const [fileUrl, setFileUrl] = useState(initialFileUrl || '');
     const [fileName, setFileName] = useState(initialFileName || '');
+    const [driveFileId, setDriveFileId] = useState('');
+    const [fileMimeType, setFileMimeType] = useState('');
     const [tempFileName, setTempFileName] = useState(initialTempFileName || '');
 
     const [currentContent, setCurrentContent] = useState(initialContent || '');
@@ -85,6 +88,8 @@ export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, i
 
             setFileUrl(result.fileUrl);
             setFileName(result.fileName);
+            setDriveFileId(result.fileId || '');
+            setFileMimeType(result.mimeType || selectedFile.type || '');
             setDriveUploadError(null);
 
             // Immediately lock UI optimistically so student sees instant progress
@@ -95,6 +100,8 @@ export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, i
             submitData.append("assignmentId", assignmentId);
             submitData.append("fileUrl", result.fileUrl);
             submitData.append("fileName", result.fileName);
+            if (result.fileId) submitData.append("driveFileId", result.fileId);
+            if (result.mimeType || selectedFile.type) submitData.append("fileMimeType", result.mimeType || selectedFile.type);
             submitData.append("content", currentContent || "");
             submitData.append("action", "SUBMIT");
 
@@ -193,7 +200,18 @@ export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, i
                 <input type="hidden" name="assignmentId" value={assignmentId} />
                 <input type="hidden" name="fileUrl" value={fileUrl} />
                 <input type="hidden" name="fileName" value={fileName} />
+                <input type="hidden" name="driveFileId" value={driveFileId} />
+                <input type="hidden" name="fileMimeType" value={fileMimeType} />
                 <input type="hidden" name="action" value={submitActionType} />
+
+                {aiReviewEnabled && !isLocked && (
+                    <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 flex items-start gap-2.5 text-xs text-indigo-700 dark:text-indigo-300 font-medium leading-relaxed">
+                        <AlertCircle size={15} className="shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+                        <span>
+                            Tugas ini menggunakan bantuan pemeriksaan awal AI berdasarkan kisi-kisi guru. <strong>Nilai akhir tetap ditentukan sepenuhnya oleh guru.</strong>
+                        </span>
+                    </div>
+                )}
 
                 {/* Direct Google Drive Upload Feature (Teacher Enabled) */}
                 {enableDriveUpload && !isLocked && (
@@ -375,7 +393,21 @@ export function SubmissionForm({ assignmentId, initialContent, initialFileUrl, i
                             </p>
                         </div>
 
-                        {fileUrl && (
+                        {fileUrl && /drive\.google\.com\/drive\/folders\//i.test(fileUrl) && (
+                            <div className="mt-2 p-3 bg-amber-50 text-amber-800 rounded-xl border border-amber-200 flex items-center gap-2 text-xs font-bold">
+                                <AlertCircle size={15} className="shrink-0" />
+                                Sepertinya ini link <strong>folder</strong> Google Drive. Disarankan menempel link <strong>satu file tugas</strong> agar mudah diperiksa.
+                            </div>
+                        )}
+
+                        {fileUrl && /canva\.com/i.test(fileUrl) && (
+                            <div className="mt-2 p-3 bg-blue-50 text-blue-800 rounded-xl border border-blue-200 flex items-center gap-2 text-xs font-medium">
+                                <AlertCircle size={15} className="shrink-0" />
+                                Link Canva diterima dan akan diperiksa secara manual oleh guru.
+                            </div>
+                        )}
+
+                        {fileUrl && !/drive\.google\.com\/drive\/folders\//i.test(fileUrl) && !/canva\.com/i.test(fileUrl) && (
                             <div className="mt-2 p-3 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-100 flex items-center gap-3 text-sm font-bold animate-in fade-in slide-in-from-top-2">
                                 <CheckCircle size={16} />
                                 Link siap diserahkan!

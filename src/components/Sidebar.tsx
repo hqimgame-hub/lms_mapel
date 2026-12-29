@@ -2,7 +2,7 @@ import { signOut } from '@/auth';
 import { getSession } from '@/lib/session';
 import { NavItem } from './NavItem';
 import Image from 'next/image';
-import { BookOpen, LayoutDashboard, Layers, Users, Home, PlusCircle, UserCheck, HelpCircle, Database, ShieldAlert } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Layers, Users, Home, PlusCircle, UserCheck, HelpCircle, Database, ShieldAlert, Sparkles } from 'lucide-react';
 
 export async function Sidebar() {
     const session = await getSession();
@@ -64,6 +64,7 @@ export async function Sidebar() {
                             <NavItem href="/teacher/grading" icon={<Users size={18} />} label="Penilaian" />
                             <NavItem href="/teacher/recap" icon={<LayoutDashboard size={18} />} label="Rekap Nilai" />
                             <NavItem href="/teacher/students" icon={<UserCheck size={18} />} label="Data Siswa" />
+                            <NavItem href="/teacher/settings/ai" icon={<Sparkles size={18} />} label="Pengaturan AI" />
                         </div>
                     </>
                 )}
