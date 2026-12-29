@@ -33,7 +33,7 @@ const GUIDES: Record<
             'Klik tombol "Create API key" (atau "Buat kunci API").',
             'Pilih proyek default (atau buat proyek baru bila diminta), lalu tunggu kunci muncul.',
             'Salin seluruh kode kunci yang diawali huruf "AIza...".',
-            'Kembali ke halaman Pengaturan AI di LMS ini → pilih provider Google Gemini → tempel kunci di kolom "API Key".',
+            'Kembali ke menu Asisten Penilaian AI di LMS ini → pilih provider Google Gemini → tempel kunci di kolom "API Key".',
             'Klik "Uji Koneksi" untuk memastikan kunci aktif, lalu klik "Simpan Pengaturan".',
         ],
         tip: 'Pada kuota gratis, Google dapat memakai input untuk peningkatan layanan—karena itu LMS ini tidak pernah mengirim nama lengkap, NISN, atau email siswa ke AI.',
@@ -49,7 +49,7 @@ const GUIDES: Record<
             'Buka menu Settings → Billing dan pastikan metode pembayaran/saldo sudah aktif.',
             'Buka menu "API keys" → klik "+ Create new secret key".',
             'Beri nama (mis. "LMS Sekolah") lalu salin kunci yang diawali "sk-..." (kunci hanya tampil sekali!).',
-            'Kembali ke menu Pengaturan AI → pilih provider OpenAI → tempel kunci di kolom "API Key".',
+            'Kembali ke menu Asisten Penilaian AI → pilih provider OpenAI → tempel kunci di kolom "API Key".',
             'Pilih model hemat seperti "gpt-4o-mini", klik "Uji Koneksi", lalu klik "Simpan Pengaturan".',
         ],
         tip: 'Untuk PDF hasil scan tanpa teks, OpenAI tidak membacanya secara native. Gunakan Google Gemini jika banyak siswa mengumpulkan foto/scan LKPD.',
@@ -64,7 +64,7 @@ const GUIDES: Record<
             'Daftar atau login di OpenRouter menggunakan akun Google/GitHub/email.',
             'Buka menu "Keys" → klik "Create Key".',
             'Beri nama kunci (mis. "LMS Mapel") lalu salin kode yang diawali "sk-or-v1-...".',
-            'Kembali ke menu Pengaturan AI → pilih provider OpenRouter → tempel kunci di kolom "API Key".',
+            'Kembali ke menu Asisten Penilaian AI → pilih provider OpenRouter → tempel kunci di kolom "API Key".',
             'Pilih model dari daftar (atau ketik ID model dari openrouter.ai/models).',
             'Klik "Uji Koneksi", lalu klik "Simpan Pengaturan".',
         ],
@@ -80,7 +80,7 @@ const GUIDES: Record<
             'Buat API Key di dashboard penyedia AI pilihan Anda.',
             'Catat Base URL API resmi (harus menggunakan https://, mis. https://api.groq.com/openai/v1).',
             'Catat nama model persis sesuai dokumentasi penyedia tersebut.',
-            'Pilih provider "Custom (OpenAI-Compatible)" di menu Pengaturan AI.',
+            'Pilih provider "Custom (OpenAI-Compatible)" di menu Asisten Penilaian AI.',
             'Isi Base URL, Nama Model, dan tempel API Key Anda.',
             'Klik "Uji Koneksi", lalu klik "Simpan Pengaturan".',
         ],
@@ -128,7 +128,7 @@ export function AiApiKeyGuide({ initialProvider = 'GEMINI', compact = false, onC
                         <KeyRound size={13} /> Di Mana Menempatkan API Key?
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
-                        <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">1. Menu Sidebar → Pengaturan AI</span>
+                        <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">1. Menu Sidebar → Asisten Penilaian AI</span>
                         <span className="text-slate-400">→</span>
                         <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">2. Pilih Provider &amp; Tempel di kolom API Key</span>
                         <span className="text-slate-400">→</span>

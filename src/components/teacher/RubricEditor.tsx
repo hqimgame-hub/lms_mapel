@@ -85,7 +85,7 @@ export function RubricEditor({
 
     const handleParse = () => {
         if (!selectedFile && !pasteText.trim()) {
-            setMessage({ ok: false, text: 'Pilih file .docx/.pdf atau tempel teks kisi-kisi/kunci jawaban terlebih dahulu.' });
+            setMessage({ ok: false, text: 'Pilih file .docx/.pdf atau tempel teks rubrik & kunci jawaban terlebih dahulu.' });
             return;
         }
         setMessage(null);
@@ -101,7 +101,7 @@ export function RubricEditor({
                 if (res.sourceName) setSourceName(res.sourceName);
                 if (res.notes && !gradingNotes) setGradingNotes(res.notes);
                 setEnabled(true);
-                setMessage({ ok: true, text: res.message || 'Kisi-kisi berhasil diekstrak! Periksa lalu klik Simpan.' });
+                setMessage({ ok: true, text: res.message || 'Rubrik & Kunci Jawaban berhasil diekstrak! Periksa lalu klik Simpan.' });
             } else {
                 setMessage({ ok: false, text: res.message || 'Gagal membaca dokumen.' });
             }
@@ -139,8 +139,8 @@ export function RubricEditor({
             >
                 <Sparkles size={15} className={initialEnabled ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'} />
                 {initialEnabled && initialCriteria.length > 0
-                    ? `Kisi-Kisi AI Aktif (${initialCriteria.length} Kriteria)`
-                    : 'Atur Kisi-Kisi & Koreksi AI'}
+                    ? `Rubrik & Asisten AI Aktif (${initialCriteria.length} Kriteria)`
+                    : 'Atur Rubrik & Asisten Penilaian AI'}
             </button>
 
             {isOpen && (
@@ -159,7 +159,7 @@ export function RubricEditor({
                                     <Sparkles size={18} />
                                 </div>
                                 <div>
-                                    <h3 className="font-black text-sm md:text-base tracking-tight">Kisi-Kisi &amp; Koreksi Otomatis AI</h3>
+                                    <h3 className="font-black text-sm md:text-base tracking-tight">Rubrik &amp; Kunci Jawaban — Asisten Penilaian AI</h3>
                                     <p className="text-xs text-white/80 font-medium truncate max-w-[260px] md:max-w-lg">
                                         {assignmentTitle}
                                     </p>
@@ -184,7 +184,7 @@ export function RubricEditor({
                                         <div>
                                             <p className="font-black">API Key AI Anda belum aktif</p>
                                             <p className="mt-0.5">
-                                                Tambahkan API Key Anda terlebih dahulu agar ekstraksi kisi-kisi &amp; koreksi otomatis dapat berjalan. (Deteksi kemiripan &gt; 80% tetap berjalan tanpa API Key.)
+                                                Tambahkan API Key Anda terlebih dahulu agar ekstraksi rubrik &amp; kunci jawaban serta Asisten Penilaian AI dapat berjalan. (Deteksi kemiripan &gt; 80% tetap berjalan tanpa API Key.)
                                             </p>
                                         </div>
                                     </div>
@@ -200,7 +200,7 @@ export function RubricEditor({
                                             href="/teacher/settings/ai"
                                             className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-600 text-white text-[11px] font-black hover:bg-amber-700"
                                         >
-                                            <Settings size={13} /> Pengaturan AI
+                                            <Settings size={13} /> Asisten Penilaian AI
                                         </Link>
                                     </div>
                                 </div>
@@ -221,12 +221,12 @@ export function RubricEditor({
                                     />
                                     <div>
                                         <span className="text-sm font-black text-slate-800 dark:text-white block">
-                                            Aktifkan Koreksi Awal Otomatis AI
+                                            Aktifkan Asisten Penilaian AI
                                         </span>
                                         <span className="text-xs text-slate-500 dark:text-slate-400 block">
                                             {hasActiveAiKey
                                                 ? `Menggunakan ${aiProviderLabel || 'API Key Anda'}. Nilai tidak akan langsung tampil ke siswa sebelum Anda meninjau dan menyetujuinya.`
-                                                : 'Aktifkan setelah mengisi API Key di Pengaturan AI. Penilaian akhir tetap ditentukan sepenuhnya oleh Anda.'}
+                                                : 'Aktifkan setelah mengisi API Key di menu Asisten Penilaian AI. Penilaian akhir tetap ditentukan sepenuhnya oleh Anda.'}
                                         </span>
                                     </div>
                                 </label>
@@ -256,7 +256,7 @@ export function RubricEditor({
                                     <div>
                                         <h4 className="font-black text-sm text-slate-800 dark:text-white flex items-center gap-2">
                                             <Upload size={15} className="text-indigo-600 dark:text-indigo-400" />
-                                            Ekstrak Kisi-Kisi / Kunci Jawaban Otomatis (1x Baca)
+                                            Ekstrak Rubrik &amp; Kunci Jawaban Otomatis (1x Baca)
                                         </h4>
                                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                             Unggah file <strong>.docx</strong> atau <strong>.pdf</strong> (maks 4 MB, mendukung &gt; 10 halaman PDF teks) atau tempel teks rubrik/kunci jawaban.
@@ -287,7 +287,7 @@ export function RubricEditor({
                                         value={pasteText}
                                         onChange={(e) => setPasteText(e.target.value)}
                                         rows={2}
-                                        placeholder="Atau tempel teks kisi-kisi / kunci jawaban singkat di sini..."
+                                        placeholder="Atau tempel teks rubrik / kunci jawaban singkat di sini..."
                                         className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500"
                                     />
                                 </div>
@@ -342,7 +342,7 @@ export function RubricEditor({
 
                                 {criteria.length === 0 ? (
                                     <div className="p-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400">
-                                        Belum ada kriteria. Unggah file kisi-kisi di atas atau klik &quot;Tambah Kriteria&quot; untuk membuat manual.
+                                        Belum ada kriteria. Unggah file rubrik &amp; kunci jawaban di atas atau klik &quot;Tambah Kriteria&quot; untuk membuat manual.
                                     </div>
                                 ) : (
                                     <div className="space-y-2.5">
@@ -447,7 +447,7 @@ export function RubricEditor({
                                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-widest shadow-lg shadow-indigo-500/20 disabled:opacity-50"
                             >
                                 {isSaving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                                {isSaving ? 'Menyimpan...' : 'Simpan Kisi-Kisi'}
+                                {isSaving ? 'Menyimpan...' : 'Simpan Rubrik'}
                             </button>
                         </div>
                     </div>

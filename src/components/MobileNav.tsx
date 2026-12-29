@@ -109,7 +109,7 @@ export function MobileNav({ role, userName, userEmail }: MobileNavProps) {
                                     <NavItem href="/teacher/grading" icon={<Users size={18} />} label="Penilaian" onClick={() => setIsOpen(false)} />
                                     <NavItem href="/teacher/recap" icon={<LayoutDashboard size={18} />} label="Rekap Nilai" onClick={() => setIsOpen(false)} />
                                     <NavItem href="/teacher/students" icon={<UserCheck size={18} />} label="Data Siswa" onClick={() => setIsOpen(false)} />
-                                    <NavItem href="/teacher/settings/ai" icon={<Sparkles size={18} />} label="Pengaturan AI" onClick={() => setIsOpen(false)} />
+                                    <NavItem href="/teacher/settings/ai" icon={<Sparkles size={18} />} label="Asisten Penilaian AI" onClick={() => setIsOpen(false)} />
                                 </div>
                             </>
                         )}

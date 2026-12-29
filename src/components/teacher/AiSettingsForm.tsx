@@ -55,7 +55,7 @@ export function AiSettingsForm({ initialSetting }: AiSettingsFormProps) {
     };
 
     const handleDelete = () => {
-        if (!confirm('Hapus API Key yang tersimpan? Fitur koreksi otomatis AI akan nonaktif sampai Anda memasukkan kunci baru.')) {
+        if (!confirm('Hapus API Key yang tersimpan? Fitur Asisten Penilaian AI akan nonaktif sampai Anda memasukkan kunci baru.')) {
             return;
         }
         startDeleteTransition(async () => {
@@ -104,7 +104,7 @@ export function AiSettingsForm({ initialSetting }: AiSettingsFormProps) {
                                           ? ` • Terakhir diuji: ${format(new Date(initialSetting.lastTestedAt), 'dd MMM yyyy HH:mm')}`
                                           : ''
                                   }`
-                                : 'Tambahkan API Key pribadi Anda di bawah ini untuk mengaktifkan fitur koreksi awal otomatis.'}
+                                : 'Tambahkan API Key pribadi Anda di bawah ini untuk mengaktifkan Asisten Penilaian AI.'}
                         </p>
                     </div>
                 </div>
@@ -274,10 +274,10 @@ export function AiSettingsForm({ initialSetting }: AiSettingsFormProps) {
                     />
                     <div>
                         <span className="text-sm font-bold text-slate-800 dark:text-slate-200 block">
-                            Aktifkan Koreksi AI pada akun saya
+                            Aktifkan Asisten Penilaian AI pada akun saya
                         </span>
                         <span className="text-xs text-slate-500 dark:text-slate-400 block">
-                            Jika dimatikan, koreksi AI berhenti sementara namun deteksi kemiripan antar siswa (&gt; 80%) tetap berjalan normal.
+                            Jika dimatikan, Asisten Penilaian AI berhenti sementara namun deteksi kemiripan antar siswa (&gt; 80%) tetap berjalan normal.
                         </span>
                     </div>
                 </label>

@@ -45,7 +45,7 @@ export async function parseRubricDocument(formData: FormData): Promise<{
     if (!setting || !setting.isEnabled || !isValidAiProvider(setting.provider)) {
         return {
             success: false,
-            message: 'Pengaturan AI belum aktif. Silakan masukkan API Key Anda terlebih dahulu di menu Pengaturan AI.',
+            message: 'Asisten Penilaian AI belum aktif. Silakan masukkan API Key Anda terlebih dahulu di menu Asisten Penilaian AI.',
         };
     }
 
@@ -54,7 +54,7 @@ export async function parseRubricDocument(formData: FormData): Promise<{
     const file = formData.get('file') as File | null;
 
     if ((!file || file.size === 0) && !rawText) {
-        return { success: false, message: 'Unggah file .docx/.pdf atau tempel teks kisi-kisi terlebih dahulu.' };
+        return { success: false, message: 'Unggah file .docx/.pdf atau tempel teks rubrik & kunci jawaban terlebih dahulu.' };
     }
 
     let textContent: string | null = rawText || null;
@@ -66,7 +66,7 @@ export async function parseRubricDocument(formData: FormData): Promise<{
 
     if (file && file.size > 0) {
         if (file.size > MAX_RUBRIC_FILE_SIZE) {
-            return { success: false, message: 'Ukuran file kisi-kisi maksimal 4 MB.' };
+            return { success: false, message: 'Ukuran file rubrik & kunci jawaban maksimal 4 MB.' };
         }
         const buffer = Buffer.from(await file.arrayBuffer());
         const extracted = await extractFromBuffer(
@@ -79,7 +79,7 @@ export async function parseRubricDocument(formData: FormData): Promise<{
         if (extracted.status !== 'OK') {
             return {
                 success: false,
-                message: extracted.errorMessage || 'File kisi-kisi tidak dapat dibaca.',
+                message: extracted.errorMessage || 'File rubrik & kunci jawaban tidak dapat dibaca.',
             };
         }
 
@@ -115,7 +115,7 @@ export async function parseRubricDocument(formData: FormData): Promise<{
         console.error('[parseRubricDocument] Error:', err);
         return {
             success: false,
-            message: err instanceof Error ? err.message : 'Gagal mengekstrak kisi-kisi dengan AI.',
+            message: err instanceof Error ? err.message : 'Gagal mengekstrak rubrik & kunci jawaban dengan AI.',
         };
     }
 }
@@ -155,7 +155,7 @@ export async function saveAssignmentRubric(params: {
         if (!validated.success) {
             return {
                 success: false,
-                message: validated.error.issues[0]?.message || 'Kisi-kisi penilaian belum lengkap.',
+                message: validated.error.issues[0]?.message || 'Rubrik & Kunci Jawaban belum lengkap.',
             };
         }
     }
@@ -179,11 +179,11 @@ export async function saveAssignmentRubric(params: {
         revalidatePath('/teacher/assignments');
         return {
             success: true,
-            message: 'Pengaturan koreksi AI & kisi-kisi berhasil disimpan.',
+            message: 'Pengaturan Asisten Penilaian AI & Rubrik berhasil disimpan.',
         };
     } catch (err) {
         console.error('[saveAssignmentRubric] Error:', err);
-        return { success: false, message: 'Gagal menyimpan kisi-kisi tugas.' };
+        return { success: false, message: 'Gagal menyimpan rubrik & kunci jawaban tugas.' };
     }
 }
 
@@ -219,7 +219,7 @@ export async function triggerAiReviewForSubmission(
     revalidatePath(`/teacher/assignments/${assignmentId}`);
 
     if (res.status === 'DONE') {
-        return { success: true, status: 'DONE', message: 'Koreksi awal AI selesai!' };
+        return { success: true, status: 'DONE', message: 'Saran penilaian awal AI selesai!' };
     }
     if (res.status === 'NEEDS_ACCESS' || res.status === 'UNSUPPORTED') {
         return { success: false, status: res.status, message: res.message || 'Perlu tinjauan manual.' };
@@ -227,7 +227,7 @@ export async function triggerAiReviewForSubmission(
     if (res.skipped) {
         return { success: false, status: res.status, message: res.message || 'Dilewati.' };
     }
-    return { success: false, status: res.status, message: res.message || 'Koreksi AI gagal.' };
+    return { success: false, status: res.status, message: res.message || 'Asisten Penilaian AI gagal memproses.' };
 }
 
 export async function rerunSimilarityCheck(assignmentId: string): Promise<{

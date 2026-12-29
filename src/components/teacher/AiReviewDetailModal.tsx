@@ -258,7 +258,7 @@ export function AiReviewDetailModal({
 
                             {!aiReview ? (
                                 <div className="p-4 rounded-2xl bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
-                                    Belum ada hasil koreksi AI untuk pengumpulan ini.
+                                    Belum ada saran dari Asisten Penilaian AI untuk pengumpulan ini.
                                 </div>
                             ) : aiReview.status === 'DONE' ? (
                                 <>
@@ -317,7 +317,7 @@ export function AiReviewDetailModal({
                                     {/* Criterion Breakdown */}
                                     <div className="space-y-2">
                                         <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                            Rincian per Kriteria Kisi-Kisi
+                                            Rincian per Kriteria Rubrik &amp; Kunci Jawaban
                                         </div>
                                         {breakdown.map((b) => (
                                             <div
@@ -351,7 +351,7 @@ export function AiReviewDetailModal({
                                         Status: {aiReview.status}
                                     </div>
                                     <p className="text-xs text-amber-700 dark:text-amber-300/90 leading-relaxed">
-                                        {aiReview.errorMessage || 'Sedang menunggu proses koreksi AI.'}
+                                        {aiReview.errorMessage || 'Sedang menunggu proses Asisten Penilaian AI.'}
                                     </p>
                                 </div>
                             )}

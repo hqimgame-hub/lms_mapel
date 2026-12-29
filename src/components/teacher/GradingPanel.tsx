@@ -215,10 +215,10 @@ export function GradingPanel({
                             onClick={handleRetryAi}
                             disabled={isPending}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors disabled:opacity-50"
-                            title="Jalankan ulang koreksi awal AI"
+                            title="Jalankan ulang Asisten Penilaian AI"
                         >
                             <RefreshCw size={10} className={isRetryingAi ? 'animate-spin' : ''} />
-                            {aiReview ? 'Ulang AI' : 'Koreksi AI'}
+                            {aiReview ? 'Ulang AI' : 'Bantu Nilai AI'}
                         </button>
                     )}
                 </div>

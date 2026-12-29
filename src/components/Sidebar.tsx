@@ -64,7 +64,7 @@ export async function Sidebar() {
                             <NavItem href="/teacher/grading" icon={<Users size={18} />} label="Penilaian" />
                             <NavItem href="/teacher/recap" icon={<LayoutDashboard size={18} />} label="Rekap Nilai" />
                             <NavItem href="/teacher/students" icon={<UserCheck size={18} />} label="Data Siswa" />
-                            <NavItem href="/teacher/settings/ai" icon={<Sparkles size={18} />} label="Pengaturan AI" />
+                            <NavItem href="/teacher/settings/ai" icon={<Sparkles size={18} />} label="Asisten Penilaian AI" />
                         </div>
                     </>
                 )}

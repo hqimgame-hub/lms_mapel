@@ -129,10 +129,10 @@ export async function enqueueAndRunAiReview(
                 status: 'SIMILARITY_ONLY',
                 skipped: true,
                 message: !assignment.aiReviewEnabled
-                    ? 'Koreksi AI tidak diaktifkan pada tugas ini.'
+                    ? 'Asisten Penilaian AI tidak diaktifkan pada tugas ini.'
                     : !parsedRubric.success
-                        ? 'Kisi-kisi penilaian belum dikonfigurasi.'
-                        : 'API Key AI guru belum aktif di Pengaturan AI.',
+                        ? 'Rubrik & Kunci Jawaban belum dikonfigurasi.'
+                        : 'API Key AI guru belum aktif di menu Asisten Penilaian AI.',
             };
         }
 
@@ -179,7 +179,7 @@ export async function enqueueAndRunAiReview(
             submission.aiReview?.status === 'DONE' &&
             submission.aiReview.inputHash === inputHash
         ) {
-            return { submissionId, status: 'DONE', skipped: true, message: 'Sudah dikoreksi (konten tidak berubah).' };
+            return { submissionId, status: 'DONE', skipped: true, message: 'Sudah diperiksa AI (konten tidak berubah).' };
         }
 
         // Set PROCESSING state
@@ -243,7 +243,7 @@ export async function enqueueAndRunAiReview(
         const message =
             err instanceof Error
                 ? err.message
-                : 'Terjadi kesalahan saat menjalankan koreksi AI.';
+                : 'Terjadi kesalahan saat menjalankan Asisten Penilaian AI.';
 
         console.error('[enqueueAndRunAiReview] Error:', submissionId, message);
 

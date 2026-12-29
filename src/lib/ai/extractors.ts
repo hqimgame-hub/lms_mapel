@@ -169,7 +169,7 @@ export async function extractFromBuffer(
                 sourceSummary: `PDF scan${pdfInfo.numPages ? ` (${pdfInfo.numPages} halaman)` : ''}`,
                 extraFlags: [],
                 errorMessage:
-                    'Dokumen ini berupa PDF scan/gambar tanpa layer teks. Gunakan provider Google Gemini di Pengaturan AI agar dapat dibaca otomatis, atau tinjau secara manual.',
+                    'Dokumen ini berupa PDF scan/gambar tanpa layer teks. Gunakan provider Google Gemini di menu Asisten Penilaian AI agar dapat dibaca otomatis, atau tinjau secara manual.',
                 resolvedMimeType: 'application/pdf',
             };
         }
@@ -285,7 +285,7 @@ async function fetchPublicUrlSafe(
             return {
                 ok: false,
                 status: 'UNSUPPORTED',
-                message: `Ukuran file terlalu besar (${(contentLength / (1024 * 1024)).toFixed(1)} MB). Maksimal ${Math.round(maxBytes / (1024 * 1024))} MB untuk koreksi otomatis.`,
+                message: `Ukuran file terlalu besar (${(contentLength / (1024 * 1024)).toFixed(1)} MB). Maksimal ${Math.round(maxBytes / (1024 * 1024))} MB untuk Asisten Penilaian AI.`,
             };
         }
 

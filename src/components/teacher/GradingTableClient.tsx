@@ -157,7 +157,7 @@ export function GradingTableClient({
             setBanner({ ok: true, text: `Selesai memproses ${pendingBatchIds.length} pengumpulan dengan AI & mengecek kemiripan.` });
             router.refresh();
         } catch (err) {
-            setBanner({ ok: false, text: err instanceof Error ? err.message : 'Gagal menjalankan koreksi AI massal.' });
+            setBanner({ ok: false, text: err instanceof Error ? err.message : 'Gagal menjalankan Asisten Penilaian AI massal.' });
             router.refresh();
         } finally {
             setIsRunningBatch(false);
@@ -228,7 +228,7 @@ export function GradingTableClient({
                                 {isRunningBatch ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                                 {isRunningBatch && batchProgress
                                     ? `Mengoreksi ${batchProgress.done}/${batchProgress.total}...`
-                                    : `Koreksi AI (${pendingBatchIds.length} belum)`}
+                                    : `Bantu Nilai AI (${pendingBatchIds.length} belum)`}
                             </button>
                         )}
 
@@ -257,7 +257,7 @@ export function GradingTableClient({
                             />
                         </div>
                         <p className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
-                            Mohon biarkan halaman ini terbuka sampai koreksi batch selesai...
+                            Mohon biarkan halaman ini terbuka sampai pemeriksaan awal batch selesai...
                         </p>
                     </div>
                 )}

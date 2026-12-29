@@ -23,10 +23,10 @@ export default async function TeacherAiSettingsPage() {
                     </div>
                     <div>
                         <h1 className="text-2xl md:text-3xl font-black text-slate-800 dark:text-white tracking-tight">
-                            Pengaturan AI Koreksi Otomatis
+                            Asisten Penilaian AI
                         </h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mt-1 max-w-2xl leading-relaxed">
-                            AI berfungsi sebagai <strong>asisten koreksi awal</strong> untuk membantu mempercepat pemeriksaan berdasarkan kisi-kisi menggunakan API Key pribadi Anda. <strong>Keputusan, penyesuaian, dan penilaian akhir sepenuhnya berada di tangan guru.</strong>
+                            AI berfungsi sebagai <strong>asisten penilaian awal</strong> untuk membantu mempercepat pemeriksaan berdasarkan <strong>Rubrik &amp; Kunci Jawaban</strong> menggunakan API Key pribadi Anda. <strong>Keputusan, penyesuaian, dan penilaian akhir sepenuhnya berada di tangan guru.</strong>
                         </p>
                     </div>
                 </div>
