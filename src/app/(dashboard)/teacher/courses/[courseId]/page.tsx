@@ -9,9 +9,7 @@ import { CreateExam } from "@/components/teacher/CreateExam";
 import { BookOpen, ClipboardList, GraduationCap, Users, ChevronRight, ArrowLeft, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { EditAssignmentModal } from "@/components/teacher/EditAssignmentModal";
-import { deleteAssignment } from "@/actions/assignments";
-import { DeleteButton } from "@/components/teacher/DeleteButton";
+import { CourseAssignmentsList } from "@/components/teacher/CourseAssignmentsList";
 
 export default async function TeacherCoursePage({
     params,
@@ -142,65 +140,7 @@ export default async function TeacherCoursePage({
                             <CreateAssignment courseId={course.id} />
                         </div>
 
-                        <div className="grid gap-4">
-                            {course.assignments.map(assignment => (
-                                <div key={assignment.id} className="bg-white dark:bg-slate-900 p-6 rounded-[2rem] border border-slate-100 dark:border-slate-800 hover:border-primary/30 dark:hover:border-primary/30 hover:shadow-xl dark:hover:shadow-lg dark:hover:shadow-primary/5 transition-all flex flex-col md:flex-row justify-between gap-6 group">
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-3 mb-3">
-                                            <div className="bg-slate-50 dark:bg-slate-800 p-2.5 rounded-xl text-slate-400 dark:text-slate-500 group-hover:bg-primary/5 dark:group-hover:bg-primary/10 group-hover:text-primary dark:group-hover:text-blue-400 transition-colors">
-                                                <ClipboardList size={20} />
-                                            </div>
-                                            <h3 className="text-lg font-bold text-slate-800 dark:text-white">{assignment.title}</h3>
-                                            {!assignment.published && (
-                                                <span className="bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider">
-                                                    Draft
-                                                </span>
-                                            )}
-
-                                            {new Date(assignment.dueDate) < new Date() && (
-                                                <span className="bg-red-50 dark:bg-red-500/10 text-red-500 dark:text-red-400 text-[10px] px-2.5 py-1 rounded-lg font-black uppercase tracking-widest border border-red-100 dark:border-red-500/20">Ditutup</span>
-                                            )}
-                                        </div>
-                                        <p className="text-slate-500 dark:text-slate-400 text-sm mb-4 line-clamp-2 pl-12">{assignment.description || 'Tidak ada deskripsi'}</p>
-                                        <div className="flex items-center gap-4 text-[10px] text-slate-400 dark:text-slate-500 font-black uppercase tracking-widest pl-12">
-                                            <span className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-800 transition-colors">
-                                                Tenggat: <span className="text-slate-700 dark:text-slate-300">{format(assignment.dueDate, 'PPP p')}</span>
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-6 border-t md:border-t-0 md:border-l border-slate-50 dark:border-slate-800 pt-6 md:pt-0 md:pl-8">
-                                        <div className="text-center bg-slate-50 dark:bg-slate-800 px-6 py-4 rounded-2xl min-w-[100px] transition-colors">
-                                            <div className="text-2xl font-black text-primary dark:text-blue-400">{assignment._count.submissions}</div>
-                                            <div className="text-[10px] text-slate-400 dark:text-slate-500 uppercase font-black tracking-widest">Kumpulkan</div>
-                                        </div>
-
-                                        <div className="flex flex-col gap-2 min-w-[140px]">
-                                            <Link
-                                                href={`/teacher/assignments/${assignment.id}`}
-                                                className="px-6 py-3 bg-slate-900 dark:bg-primary text-white hover:bg-primary dark:hover:bg-blue-600 rounded-xl text-sm font-bold text-center transition-all shadow-lg shadow-slate-900/10 dark:shadow-primary/20"
-                                            >
-                                                Mulai Nilai
-                                            </Link>
-                                            <div className="flex items-center gap-2 justify-center mt-1">
-                                                <EditAssignmentModal assignment={assignment} />
-                                                <DeleteButton
-                                                    id={assignment.id}
-                                                    courseId={course.id}
-                                                    onDelete={deleteAssignment}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-
-                            {course.assignments.length === 0 && (
-                                <div className="text-center py-20 bg-white dark:bg-slate-900 rounded-[2.5rem] border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 transition-colors">
-                                    Belum ada tugas dibuat.
-                                </div>
-                            )}
-                        </div>
+                        <CourseAssignmentsList assignments={course.assignments} courseId={course.id} />
                     </div>
                 )}
 

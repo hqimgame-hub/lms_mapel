@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { ActionState } from "./types";
 import { notifyCourseStudents } from "@/lib/notifications";
 import { ensureAiGradingTables } from "@/lib/auto-migrate";
+import { auth } from "@/auth";
 import crypto from "crypto";
 
 const AssignmentSchema = z.object({
@@ -182,8 +183,71 @@ export async function deleteAssignment(id: string, courseId: string) {
             where: { id }
         });
         revalidatePath(`/teacher/courses/${courseId}`);
+        revalidatePath('/teacher/assignments');
+        revalidatePath('/teacher/grading');
+        revalidatePath('/teacher/recap');
+        revalidatePath('/student');
+        revalidatePath('/student/assignments');
         return { success: true, message: "Assignment deleted successfully", errors: undefined };
     } catch (e) {
         return { success: false, message: "Failed to delete assignment", errors: undefined };
+    }
+}
+
+export async function deleteAssignmentsBulk(ids: string[]) {
+    try {
+        const session = await auth();
+        const userId = session?.user?.id;
+        const role = session?.user?.role;
+
+        if (!userId) {
+            return { success: false, message: "Sesi tidak valid. Silakan login kembali.", deletedCount: 0 };
+        }
+
+        const uniqueIds = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.trim().length > 0)));
+        if (uniqueIds.length === 0) {
+            return { success: false, message: "Pilih minimal satu tugas untuk dihapus.", deletedCount: 0 };
+        }
+
+        const whereClause = role === 'ADMIN'
+            ? { id: { in: uniqueIds } }
+            : { id: { in: uniqueIds }, course: { teacherId: userId } };
+
+        const targetAssignments = await prisma.assignment.findMany({
+            where: whereClause,
+            select: { id: true, courseId: true }
+        });
+
+        if (targetAssignments.length === 0) {
+            return { success: false, message: "Tidak ada tugas valid yang dapat dihapus.", deletedCount: 0 };
+        }
+
+        const validIds = targetAssignments.map((a) => a.id);
+        const affectedCourseIds = Array.from(new Set(targetAssignments.map((a) => a.courseId)));
+
+        const deleted = await prisma.assignment.deleteMany({
+            where: { id: { in: validIds } }
+        });
+
+        affectedCourseIds.forEach((courseId) => revalidatePath(`/teacher/courses/${courseId}`));
+        revalidatePath('/teacher/assignments');
+        revalidatePath('/teacher/grading');
+        revalidatePath('/teacher/recap');
+        revalidatePath('/student');
+        revalidatePath('/student/assignments');
+        revalidatePath('/student/courses');
+
+        return {
+            success: true,
+            message: `${deleted.count} tugas berhasil dihapus!`,
+            deletedCount: deleted.count
+        };
+    } catch (e) {
+        console.error("Bulk delete assignments error:", e);
+        return {
+            success: false,
+            message: "Gagal menghapus tugas terpilih.",
+            deletedCount: 0
+        };
     }
 }
