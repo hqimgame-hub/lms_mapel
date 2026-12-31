@@ -85,12 +85,38 @@ export const PROVIDER_CATALOG: Record<AiProviderType, ProviderMeta> = {
     },
 };
 
+export const RubricScoringModeSchema = z.enum(['ANALYTIC_LEVELS', 'NUMERIC_SCORE']);
+export type RubricScoringMode = z.infer<typeof RubricScoringModeSchema>;
+
+export const RubricLevelSchema = z.object({
+    id: z.string().min(1).max(60),
+    label: z.string().max(120).optional().default(''),
+    criteria: z.string().min(1).max(1000),
+    score: z.coerce.number().min(0).max(100),
+});
+
+export type RubricLevel = z.infer<typeof RubricLevelSchema>;
+
+export const RubricSubCriterionSchema = z.object({
+    id: z.string().min(1).max(60),
+    title: z.string().min(1, 'Nama sub-aspek wajib diisi').max(200),
+    description: z.string().max(1000).optional().default(''),
+    keyPoints: z.string().max(2000).optional().default(''),
+    maxScore: z.coerce.number().min(0.5, 'Skor min. 0.5').max(100, 'Skor maks. 100'),
+    levels: z.array(RubricLevelSchema).max(12).optional().default([]),
+});
+
+export type RubricSubCriterion = z.infer<typeof RubricSubCriterionSchema>;
+
 export const RubricCriterionSchema = z.object({
     id: z.string().min(1).max(60),
     title: z.string().min(1, 'Nama aspek wajib diisi').max(200),
-    description: z.string().max(1000).default(''),
-    keyPoints: z.string().max(2000).default(''),
-    maxScore: z.coerce.number().int().min(1, 'Skor min. 1').max(100, 'Skor maks. 100'),
+    description: z.string().max(1000).optional().default(''),
+    keyPoints: z.string().max(2000).optional().default(''),
+    maxScore: z.coerce.number().min(1, 'Skor min. 1').max(100, 'Skor maks. 100'),
+    scoringMode: RubricScoringModeSchema.optional().default('NUMERIC_SCORE'),
+    levels: z.array(RubricLevelSchema).max(12).optional().default([]),
+    subCriteria: z.array(RubricSubCriterionSchema).max(20).optional().default([]),
 });
 
 export type RubricCriterion = z.infer<typeof RubricCriterionSchema>;
@@ -102,32 +128,72 @@ export const RubricSchema = z
 
 export const RubricExtractionResponseSchema = z.object({
     criteria: RubricSchema,
-    notes: z.string().max(1500).optional().default(''),
+    notes: z.string().max(2000).optional().default(''),
 });
+
+export const AiSubBreakdownItemSchema = z.object({
+    subCriterionId: z.string().min(1).optional(),
+    criterionId: z.string().min(1).optional(),
+    title: z.string().min(1).optional().default(''),
+    evidenceQuote: z.string().optional().default(''),
+    analysis: z.string().optional().default(''),
+    reasoning: z.string().optional().default(''),
+    selectedLevelId: z.string().optional().default(''),
+    selectedLevelLabel: z.string().optional().default(''),
+    score: z.coerce.number().min(0).optional(),
+    maxScore: z.coerce.number().min(0).optional(),
+});
+
+export type AiSubBreakdownItem = {
+    subCriterionId: string;
+    title: string;
+    score: number;
+    maxScore: number;
+    reasoning: string;
+    evidenceQuote: string;
+    selectedLevelId?: string;
+    selectedLevelLabel?: string;
+};
 
 export const AiBreakdownItemSchema = z.object({
     criterionId: z.string().min(1),
-    title: z.string().min(1),
-    score: z.coerce.number().min(0),
-    maxScore: z.coerce.number().min(1),
-    reasoning: z.string().default(''),
-    evidenceQuote: z.string().default(''),
+    title: z.string().min(1).optional().default(''),
+    evidenceQuote: z.string().optional().default(''),
+    analysis: z.string().optional().default(''),
+    reasoning: z.string().optional().default(''),
+    selectedLevelId: z.string().optional().default(''),
+    selectedLevelLabel: z.string().optional().default(''),
+    score: z.coerce.number().min(0).optional(),
+    maxScore: z.coerce.number().min(0).optional(),
+    subBreakdown: z.array(AiSubBreakdownItemSchema).optional().default([]),
 });
 
-export type AiBreakdownItem = z.infer<typeof AiBreakdownItemSchema>;
+export type AiBreakdownItem = {
+    criterionId: string;
+    title: string;
+    score: number;
+    maxScore: number;
+    reasoning: string;
+    evidenceQuote: string;
+    selectedLevelId?: string;
+    selectedLevelLabel?: string;
+    subBreakdown?: AiSubBreakdownItem[];
+};
 
 export const AiConfidenceSchema = z.enum(['HIGH', 'MEDIUM', 'LOW']);
 export type AiConfidence = z.infer<typeof AiConfidenceSchema>;
 
 export const AiGradingResultSchema = z.object({
     suggestedGrade: z.coerce.number().min(0).max(100).optional(),
-    suggestedFeedback: z.string().max(3000).default(''),
+    suggestedFeedback: z.string().max(3000).optional().default(''),
     breakdown: z.array(AiBreakdownItemSchema).min(1),
-    confidence: AiConfidenceSchema.default('MEDIUM'),
-    flags: z.array(z.string()).default([]),
+    confidence: AiConfidenceSchema.optional().default('MEDIUM'),
+    flags: z.array(z.string()).optional().default([]),
 });
 
-export type AiGradingResult = z.infer<typeof AiGradingResultSchema>;
+export type AiGradingResult = Omit<z.infer<typeof AiGradingResultSchema>, 'breakdown'> & {
+    breakdown: AiBreakdownItem[];
+};
 
 export interface SimilarityMatch {
     matchedSubmissionId: string;
@@ -172,7 +238,32 @@ export function normalizeRubricTo100(criteria: RubricCriterion[]): RubricCriteri
         if (i > criteria.length * 10) break;
     }
 
-    return criteria.map((c, idx) => ({ ...c, maxScore: floored[idx] }));
+    return criteria.map((c, idx) => {
+        const nextMax = floored[idx];
+        const ratio = c.maxScore > 0 ? nextMax / c.maxScore : 1;
+        const scaledLevels = (c.levels || []).map((lv) => ({
+            ...lv,
+            score: Math.round(Math.max(0, Math.min(nextMax, lv.score * ratio)) * 10) / 10,
+        }));
+        const scaledSubs = (c.subCriteria || []).map((sub) => {
+            const nextSubMax = Math.max(0.5, Math.round(sub.maxScore * ratio * 10) / 10);
+            const subRatio = sub.maxScore > 0 ? nextSubMax / sub.maxScore : 1;
+            return {
+                ...sub,
+                maxScore: nextSubMax,
+                levels: (sub.levels || []).map((lv) => ({
+                    ...lv,
+                    score: Math.round(Math.max(0, Math.min(nextSubMax, lv.score * subRatio)) * 10) / 10,
+                })),
+            };
+        });
+        return {
+            ...c,
+            maxScore: nextMax,
+            ...(c.levels ? { levels: scaledLevels } : {}),
+            ...(c.subCriteria ? { subCriteria: scaledSubs } : {}),
+        };
+    });
 }
 
 export function isValidAiProvider(val: string): val is AiProviderType {

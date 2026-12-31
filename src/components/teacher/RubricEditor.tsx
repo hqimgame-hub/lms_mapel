@@ -3,7 +3,12 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { parseRubricDocument, saveAssignmentRubric } from '@/actions/ai-grading';
-import { normalizeRubricTo100, type RubricCriterion } from '@/lib/ai/schemas';
+import {
+    normalizeRubricTo100,
+    type RubricCriterion,
+    type RubricLevel,
+    type RubricSubCriterion,
+} from '@/lib/ai/schemas';
 import { AiApiKeyGuide } from './AiApiKeyGuide';
 import {
     Sparkles,
@@ -14,10 +19,14 @@ import {
     Loader2,
     CheckCircle2,
     AlertCircle,
+    AlertTriangle,
     Settings,
     Scale,
     HelpCircle,
     FileText,
+    ChevronDown,
+    ChevronUp,
+    Layers,
 } from 'lucide-react';
 
 interface RubricEditorProps {
@@ -57,16 +66,40 @@ export function RubricEditor({
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
     const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+    const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
     const [isParsing, startParse] = useTransition();
     const [isSaving, startSave] = useTransition();
 
-    const totalScore = criteria.reduce((sum, c) => sum + (Number(c.maxScore) || 0), 0);
+    const totalScore = Math.round(criteria.reduce((sum, c) => sum + (Number(c.maxScore) || 0), 0) * 10) / 10;
+    const flatHighWeightCount = criteria.filter(
+        (c) =>
+            c.maxScore >= 15 &&
+            (!c.subCriteria || c.subCriteria.length === 0) &&
+            (!c.levels || c.levels.length === 0)
+    ).length;
+
+    const round1 = (n: number) => Math.round(n * 10) / 10;
+
+    const makeShortId = (prefix: string) => `${prefix}_${Date.now().toString(36).slice(-4)}_${Math.random().toString(36).slice(2, 4)}`;
+
+    const toggleExpanded = (id: string) => {
+        setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    };
 
     const handleAddCriterion = () => {
-        const nextId = `k${Date.now().toString(36).slice(-4)}`;
+        const nextId = makeShortId('k');
         setCriteria((prev) => [
             ...prev,
-            { id: nextId, title: '', description: '', keyPoints: '', maxScore: 20 },
+            {
+                id: nextId,
+                title: '',
+                description: '',
+                keyPoints: '',
+                maxScore: 20,
+                scoringMode: 'NUMERIC_SCORE',
+                levels: [],
+                subCriteria: [],
+            },
         ]);
     };
 
@@ -76,6 +109,166 @@ export function RubricEditor({
 
     const handleRemoveCriterion = (idx: number) => {
         setCriteria((prev) => prev.filter((_, i) => i !== idx));
+    };
+
+    const syncParentFromSubs = (item: RubricCriterion, nextSubs: RubricSubCriterion[]): RubricCriterion => {
+        const sum = round1(nextSubs.reduce((s, sub) => s + (Number(sub.maxScore) || 0), 0));
+        const hasLevels = nextSubs.some((s) => (s.levels || []).length > 0);
+        return {
+            ...item,
+            subCriteria: nextSubs,
+            maxScore: nextSubs.length > 0 ? Math.max(1, sum) : item.maxScore,
+            scoringMode: nextSubs.length > 0 ? (hasLevels ? 'ANALYTIC_LEVELS' : 'NUMERIC_SCORE') : (item.levels?.length ? 'ANALYTIC_LEVELS' : 'NUMERIC_SCORE'),
+        };
+    };
+
+    const handleAddSubCriterion = (cIdx: number) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const currentSubs = item.subCriteria || [];
+                const nextSub: RubricSubCriterion = {
+                    id: makeShortId(`${item.id}_a`),
+                    title: '',
+                    description: '',
+                    keyPoints: '',
+                    maxScore: currentSubs.length === 0 ? Math.max(1, item.maxScore) : 5,
+                    levels: [
+                        { id: makeShortId('lv'), label: 'Lengkap & tepat', criteria: '', score: currentSubs.length === 0 ? Math.max(1, item.maxScore) : 5 },
+                        { id: makeShortId('lv'), label: 'Sebagian / kurang lengkap', criteria: '', score: Math.max(1, Math.round((currentSubs.length === 0 ? item.maxScore : 5) / 2)) },
+                        { id: makeShortId('lv'), label: 'Tidak menjawab', criteria: 'Tidak menjawab atau tidak relevan', score: 0 },
+                    ],
+                };
+                return syncParentFromSubs({ ...item, levels: [] }, [...currentSubs, nextSub]);
+            })
+        );
+        const target = criteria[cIdx];
+        if (target) setExpandedIds((prev) => ({ ...prev, [target.id]: true }));
+    };
+
+    const handleUpdateSubCriterion = (cIdx: number, sIdx: number, patch: Partial<RubricSubCriterion>) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const nextSubs = (item.subCriteria || []).map((s, j) => (j === sIdx ? { ...s, ...patch } : s));
+                return syncParentFromSubs(item, nextSubs);
+            })
+        );
+    };
+
+    const handleRemoveSubCriterion = (cIdx: number, sIdx: number) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const nextSubs = (item.subCriteria || []).filter((_, j) => j !== sIdx);
+                return syncParentFromSubs(item, nextSubs);
+            })
+        );
+    };
+
+    const handleAddLevelToCriterion = (cIdx: number) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const current = item.levels || [];
+                const nextLevel: RubricLevel = {
+                    id: makeShortId('lv'),
+                    label: '',
+                    criteria: '',
+                    score: current.length === 0 ? item.maxScore : 0,
+                };
+                return {
+                    ...item,
+                    levels: [...current, nextLevel],
+                    scoringMode: 'ANALYTIC_LEVELS',
+                };
+            })
+        );
+        const target = criteria[cIdx];
+        if (target) setExpandedIds((prev) => ({ ...prev, [target.id]: true }));
+    };
+
+    const handleUpdateCriterionLevel = (cIdx: number, lIdx: number, patch: Partial<RubricLevel>) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const nextLevels = (item.levels || []).map((lv, j) => (j === lIdx ? { ...lv, ...patch } : lv));
+                const maxLv = Math.max(...nextLevels.map((lv) => Number(lv.score) || 0), 0);
+                return {
+                    ...item,
+                    levels: nextLevels,
+                    maxScore: maxLv > item.maxScore ? maxLv : item.maxScore,
+                };
+            })
+        );
+    };
+
+    const handleRemoveCriterionLevel = (cIdx: number, lIdx: number) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const nextLevels = (item.levels || []).filter((_, j) => j !== lIdx);
+                return {
+                    ...item,
+                    levels: nextLevels,
+                    scoringMode: nextLevels.length > 0 ? 'ANALYTIC_LEVELS' : 'NUMERIC_SCORE',
+                };
+            })
+        );
+    };
+
+    const handleAddLevelToSub = (cIdx: number, sIdx: number) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const nextSubs = (item.subCriteria || []).map((sub, j) => {
+                    if (j !== sIdx) return sub;
+                    return {
+                        ...sub,
+                        levels: [
+                            ...(sub.levels || []),
+                            { id: makeShortId('lv'), label: '', criteria: '', score: 0 },
+                        ],
+                    };
+                });
+                return syncParentFromSubs(item, nextSubs);
+            })
+        );
+    };
+
+    const handleUpdateSubLevel = (cIdx: number, sIdx: number, lIdx: number, patch: Partial<RubricLevel>) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const nextSubs = (item.subCriteria || []).map((sub, j) => {
+                    if (j !== sIdx) return sub;
+                    const nextLevels = (sub.levels || []).map((lv, k) => (k === lIdx ? { ...lv, ...patch } : lv));
+                    const maxLv = Math.max(...nextLevels.map((lv) => Number(lv.score) || 0), 0);
+                    return {
+                        ...sub,
+                        levels: nextLevels,
+                        maxScore: maxLv > sub.maxScore ? maxLv : sub.maxScore,
+                    };
+                });
+                return syncParentFromSubs(item, nextSubs);
+            })
+        );
+    };
+
+    const handleRemoveSubLevel = (cIdx: number, sIdx: number, lIdx: number) => {
+        setCriteria((prev) =>
+            prev.map((item, i) => {
+                if (i !== cIdx) return item;
+                const nextSubs = (item.subCriteria || []).map((sub, j) => {
+                    if (j !== sIdx) return sub;
+                    return {
+                        ...sub,
+                        levels: (sub.levels || []).filter((_, k) => k !== lIdx),
+                    };
+                });
+                return syncParentFromSubs(item, nextSubs);
+            })
+        );
     };
 
     const handleNormalize = () => {
@@ -98,10 +291,23 @@ export function RubricEditor({
             const res = await parseRubricDocument(fd);
             if (res.success && res.criteria) {
                 setCriteria(res.criteria);
+                const firstAnalytic = res.criteria.find(
+                    (c) => (c.subCriteria && c.subCriteria.length > 0) || (c.levels && c.levels.length > 0)
+                );
+                if (firstAnalytic) {
+                    setExpandedIds({ [firstAnalytic.id]: true });
+                }
                 if (res.sourceName) setSourceName(res.sourceName);
                 if (res.notes && !gradingNotes) setGradingNotes(res.notes);
                 setEnabled(true);
-                setMessage({ ok: true, text: res.message || 'Rubrik & Kunci Jawaban berhasil diekstrak! Periksa lalu klik Simpan.' });
+                const subCount = res.criteria.reduce((s, c) => s + (c.subCriteria?.length || 0), 0);
+                setMessage({
+                    ok: true,
+                    text:
+                        subCount > 0
+                            ? `Berhasil mengekstrak ${res.criteria.length} kriteria dengan ${subCount} sub-aspek berjenjang! Periksa lalu klik Simpan.`
+                            : res.message || 'Rubrik & Kunci Jawaban berhasil diekstrak! Periksa lalu klik Simpan.',
+                });
             } else {
                 setMessage({ ok: false, text: res.message || 'Gagal membaca dokumen.' });
             }
@@ -340,65 +546,285 @@ export function RubricEditor({
                                     </div>
                                 </div>
 
+                                {flatHighWeightCount > 0 && (
+                                    <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-start gap-2 text-[11px] text-amber-800 dark:text-amber-300">
+                                        <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                                        <p>
+                                            <strong>{flatHighWeightCount} kriteria berbobot besar (≥ 15 poin)</strong> belum memiliki rincian sub-aspek atau jenjang skor parsial. Tambahkan rincian di tombol <strong>&quot;Rincian Skor&quot;</strong> agar AI tidak menilai secara kaku (benar/salah).
+                                        </p>
+                                    </div>
+                                )}
+
                                 {criteria.length === 0 ? (
                                     <div className="p-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400">
                                         Belum ada kriteria. Unggah file rubrik &amp; kunci jawaban di atas atau klik &quot;Tambah Kriteria&quot; untuk membuat manual.
                                     </div>
                                 ) : (
                                     <div className="space-y-2.5">
-                                        {criteria.map((item, idx) => (
-                                            <div
-                                                key={item.id}
-                                                className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5"
-                                            >
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-[11px] font-black text-slate-400 w-6 shrink-0">#{idx + 1}</span>
-                                                    <input
-                                                        type="text"
-                                                        value={item.title}
-                                                        onChange={(e) => handleUpdateCriterion(idx, { title: e.target.value })}
-                                                        placeholder="Nama aspek / nomor soal (mis. Soal 1: Pengertian Algoritma)"
-                                                        className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-indigo-500"
-                                                    />
-                                                    <div className="flex items-center gap-1 shrink-0">
+                                        {criteria.map((item, idx) => {
+                                            const subs = item.subCriteria || [];
+                                            const critLevels = item.levels || [];
+                                            const isExpanded = Boolean(expandedIds[item.id]);
+                                            const isAnalytic = subs.length > 0 || critLevels.length > 0;
+                                            const totalSubLevels = subs.reduce((s, sub) => s + (sub.levels?.length || 0), 0);
+
+                                            return (
+                                                <div
+                                                    key={item.id}
+                                                    className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5"
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[11px] font-black text-slate-400 w-6 shrink-0">#{idx + 1}</span>
                                                         <input
-                                                            type="number"
-                                                            min={1}
-                                                            max={100}
-                                                            value={item.maxScore}
-                                                            onChange={(e) =>
-                                                                handleUpdateCriterion(idx, { maxScore: Math.max(1, Number(e.target.value) || 1) })
-                                                            }
-                                                            className="w-16 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-black text-center text-indigo-600 dark:text-indigo-400"
+                                                            type="text"
+                                                            value={item.title}
+                                                            onChange={(e) => handleUpdateCriterion(idx, { title: e.target.value })}
+                                                            placeholder="Nama aspek / nomor soal (mis. Soal 1: Pengertian Algoritma)"
+                                                            className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-indigo-500"
                                                         />
-                                                        <span className="text-[10px] font-bold text-slate-400">poin</span>
+                                                        <div className="flex items-center gap-1 shrink-0" title={subs.length > 0 ? 'Otomatis dihitung dari jumlah skor sub-aspek' : undefined}>
+                                                            <input
+                                                                type="number"
+                                                                min={1}
+                                                                max={100}
+                                                                step="0.5"
+                                                                value={item.maxScore}
+                                                                readOnly={subs.length > 0}
+                                                                onChange={(e) =>
+                                                                    handleUpdateCriterion(idx, { maxScore: Math.max(1, Number(e.target.value) || 1) })
+                                                                }
+                                                                className={`w-16 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-black text-center ${
+                                                                    subs.length > 0
+                                                                        ? 'text-emerald-600 dark:text-emerald-400 cursor-not-allowed opacity-85'
+                                                                        : 'text-indigo-600 dark:text-indigo-400'
+                                                                }`}
+                                                            />
+                                                            <span className="text-[10px] font-bold text-slate-400">poin</span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRemoveCriterion(idx)}
+                                                            className="p-2 text-slate-400 hover:text-red-500 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
                                                     </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleRemoveCriterion(idx)}
-                                                        className="p-2 text-slate-400 hover:text-red-500 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
+
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pl-0 md:pl-8">
+                                                        <input
+                                                            type="text"
+                                                            value={item.description}
+                                                            onChange={(e) => handleUpdateCriterion(idx, { description: e.target.value })}
+                                                            placeholder="Indikator penilaian (mis. Menjelaskan definisi & ciri utama)"
+                                                            className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-indigo-500"
+                                                        />
+                                                        <input
+                                                            type="text"
+                                                            value={item.keyPoints}
+                                                            onChange={(e) => handleUpdateCriterion(idx, { keyPoints: e.target.value })}
+                                                            placeholder="Kunci jawaban / konsep inti yang wajib ada"
+                                                            className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-indigo-500"
+                                                        />
+                                                    </div>
+
+                                                    {/* Analytic toggle bar */}
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 pl-0 md:pl-8 pt-1">
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            {isAnalytic ? (
+                                                                <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-800">
+                                                                    <Layers size={11} />
+                                                                    {subs.length > 0
+                                                                        ? `${subs.length} Sub-Aspek${totalSubLevels > 0 ? ` • ${totalSubLevels} Jenjang` : ''}`
+                                                                        : `${critLevels.length} Jenjang Skor`}
+                                                                </span>
+                                                            ) : item.maxScore >= 15 ? (
+                                                                <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-800">
+                                                                    <AlertTriangle size={10} /> Belum ada rincian skor parsial
+                                                                </span>
+                                                            ) : null}
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleExpanded(item.id)}
+                                                            className="inline-flex items-center gap-1 text-[11px] font-black text-indigo-600 dark:text-indigo-400 hover:underline"
+                                                        >
+                                                            {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                                            {isExpanded ? 'Sembunyikan Rincian Skor' : 'Rincian Sub-Aspek & Jenjang'}
+                                                        </button>
+                                                    </div>
+
+                                                    {/* Expanded Analytic Editor */}
+                                                    {isExpanded && (
+                                                        <div className="ml-0 md:ml-8 mt-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-3">
+                                                            {subs.length === 0 && (
+                                                                <div className="space-y-2">
+                                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                                                                            Jenjang Skor Langsung ({critLevels.length})
+                                                                        </span>
+                                                                        <div className="flex items-center gap-1.5">
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handleAddLevelToCriterion(idx)}
+                                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-black text-slate-700 dark:text-slate-200 hover:border-indigo-400"
+                                                                            >
+                                                                                <Plus size={11} /> Tambah Jenjang
+                                                                            </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handleAddSubCriterion(idx)}
+                                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black hover:bg-indigo-700"
+                                                                            >
+                                                                                <Plus size={11} /> Tambah Sub-Aspek
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+                                                                    {critLevels.length > 0 && (
+                                                                        <div className="space-y-1.5">
+                                                                            {critLevels.map((lv, lIdx) => (
+                                                                                <div key={lv.id} className="grid grid-cols-12 gap-1.5 items-center">
+                                                                                    <input
+                                                                                        type="number"
+                                                                                        min={0}
+                                                                                        max={100}
+                                                                                        step="0.5"
+                                                                                        value={lv.score}
+                                                                                        onChange={(e) => handleUpdateCriterionLevel(idx, lIdx, { score: Math.max(0, Number(e.target.value) || 0) })}
+                                                                                        className="col-span-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-black text-center text-indigo-600 dark:text-indigo-400"
+                                                                                        placeholder="Skor"
+                                                                                    />
+                                                                                    <input
+                                                                                        type="text"
+                                                                                        value={lv.label}
+                                                                                        onChange={(e) => handleUpdateCriterionLevel(idx, lIdx, { label: e.target.value })}
+                                                                                        className="col-span-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                                                                                        placeholder="Label (mis. Lengkap)"
+                                                                                    />
+                                                                                    <input
+                                                                                        type="text"
+                                                                                        value={lv.criteria}
+                                                                                        onChange={(e) => handleUpdateCriterionLevel(idx, lIdx, { criteria: e.target.value })}
+                                                                                        className="col-span-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-600 dark:text-slate-300"
+                                                                                        placeholder="Deskripsi syarat untuk mendapat skor ini"
+                                                                                    />
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => handleRemoveCriterionLevel(idx, lIdx)}
+                                                                                        className="col-span-1 flex justify-center text-slate-400 hover:text-red-500"
+                                                                                    >
+                                                                                        <Trash2 size={12} />
+                                                                                    </button>
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+                                                                    {critLevels.length === 0 && (
+                                                                        <p className="text-[11px] text-slate-400 italic">
+                                                                            Belum ada sub-aspek atau jenjang skor. Tambahkan sub-aspek jika 1 soal menilai beberapa aspek terpisah (seperti Pengertian + Contoh + Alasan).
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            )}
+
+                                                            {subs.length > 0 && (
+                                                                <div className="space-y-2.5">
+                                                                    <div className="flex items-center justify-between gap-2">
+                                                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                                                                            Sub-Aspek Penilaian ({subs.length}) • Total Maks: {item.maxScore}
+                                                                        </span>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleAddSubCriterion(idx)}
+                                                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black hover:bg-indigo-700"
+                                                                        >
+                                                                            <Plus size={11} /> Tambah Sub-Aspek
+                                                                        </button>
+                                                                    </div>
+
+                                                                    {subs.map((sub, sIdx) => (
+                                                                        <div
+                                                                            key={sub.id}
+                                                                            className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2"
+                                                                        >
+                                                                            <div className="flex items-center gap-2">
+                                                                                <input
+                                                                                    type="text"
+                                                                                    value={sub.title}
+                                                                                    onChange={(e) => handleUpdateSubCriterion(idx, sIdx, { title: e.target.value })}
+                                                                                    placeholder="Nama sub-aspek (mis. Contoh pekerjaan)"
+                                                                                    className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-800 dark:text-white outline-none focus:border-indigo-500"
+                                                                                />
+                                                                                <input
+                                                                                    type="number"
+                                                                                    min={0.5}
+                                                                                    max={100}
+                                                                                    step="0.5"
+                                                                                    value={sub.maxScore}
+                                                                                    onChange={(e) => handleUpdateSubCriterion(idx, sIdx, { maxScore: Math.max(0.5, Number(e.target.value) || 0.5) })}
+                                                                                    className="w-14 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-black text-center text-indigo-600 dark:text-indigo-400"
+                                                                                />
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => handleRemoveSubCriterion(idx, sIdx)}
+                                                                                    className="p-1.5 text-slate-400 hover:text-red-500"
+                                                                                >
+                                                                                    <Trash2 size={13} />
+                                                                                </button>
+                                                                            </div>
+
+                                                                            <div className="space-y-1">
+                                                                                {(sub.levels || []).map((lv, lIdx) => (
+                                                                                    <div key={lv.id} className="grid grid-cols-12 gap-1.5 items-center">
+                                                                                        <input
+                                                                                            type="number"
+                                                                                            min={0}
+                                                                                            max={100}
+                                                                                            step="0.5"
+                                                                                            value={lv.score}
+                                                                                            onChange={(e) => handleUpdateSubLevel(idx, sIdx, lIdx, { score: Math.max(0, Number(e.target.value) || 0) })}
+                                                                                            className="col-span-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-1.5 py-1 text-[10px] font-black text-center text-indigo-600 dark:text-indigo-400"
+                                                                                            placeholder="Skor"
+                                                                                        />
+                                                                                        <input
+                                                                                            type="text"
+                                                                                            value={lv.label}
+                                                                                            onChange={(e) => handleUpdateSubLevel(idx, sIdx, lIdx, { label: e.target.value })}
+                                                                                            className="col-span-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold text-slate-700 dark:text-slate-200"
+                                                                                            placeholder="Label"
+                                                                                        />
+                                                                                        <input
+                                                                                            type="text"
+                                                                                            value={lv.criteria}
+                                                                                            onChange={(e) => handleUpdateSubLevel(idx, sIdx, lIdx, { criteria: e.target.value })}
+                                                                                            className="col-span-6 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[10px] text-slate-600 dark:text-slate-300"
+                                                                                            placeholder="Kriteria untuk skor ini"
+                                                                                        />
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => handleRemoveSubLevel(idx, sIdx, lIdx)}
+                                                                                            className="col-span-1 flex justify-center text-slate-400 hover:text-red-500"
+                                                                                        >
+                                                                                            <Trash2 size={11} />
+                                                                                        </button>
+                                                                                    </div>
+                                                                                ))}
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => handleAddLevelToSub(idx, sIdx)}
+                                                                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline pt-0.5"
+                                                                                >
+                                                                                    <Plus size={10} /> Tambah jenjang skor
+                                                                                </button>
+                                                                            </div>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pl-0 md:pl-8">
-                                                    <input
-                                                        type="text"
-                                                        value={item.description}
-                                                        onChange={(e) => handleUpdateCriterion(idx, { description: e.target.value })}
-                                                        placeholder="Indikator penilaian (mis. Menjelaskan definisi & ciri utama)"
-                                                        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-indigo-500"
-                                                    />
-                                                    <input
-                                                        type="text"
-                                                        value={item.keyPoints}
-                                                        onChange={(e) => handleUpdateCriterion(idx, { keyPoints: e.target.value })}
-                                                        placeholder="Kunci jawaban / konsep inti yang wajib ada"
-                                                        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-indigo-500"
-                                                    />
-                                                </div>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 )}
                             </div>

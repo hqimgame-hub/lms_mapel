@@ -14,6 +14,7 @@ import {
     RubricCriterion,
     RubricSchema,
 } from '@/lib/ai/schemas';
+import { normalizeRubricStructure } from '@/lib/ai/scoring';
 import { runSimilarityCheckForAssignment } from '@/lib/ai/similarity';
 import { notifyUsers } from '@/lib/notifications';
 import { revalidatePath } from 'next/cache';
@@ -150,7 +151,8 @@ export async function saveAssignmentRubric(params: {
         return { success: false, message: 'Anda tidak memiliki izin mengubah tugas ini.' };
     }
 
-    if (params.aiReviewEnabled) {
+    let normalizedCriteria: RubricCriterion[] = [];
+    if (params.criteria.length > 0) {
         const validated = RubricSchema.safeParse(params.criteria);
         if (!validated.success) {
             return {
@@ -158,6 +160,12 @@ export async function saveAssignmentRubric(params: {
                 message: validated.error.issues[0]?.message || 'Rubrik & Kunci Jawaban belum lengkap.',
             };
         }
+        normalizedCriteria = normalizeRubricStructure(validated.data);
+    } else if (params.aiReviewEnabled) {
+        return {
+            success: false,
+            message: 'Minimal harus ada 1 kriteria penilaian saat Asisten Penilaian AI aktif.',
+        };
     }
 
     const threshold = Math.max(50, Math.min(100, Math.round(params.similarityThreshold ?? 80)));
@@ -167,7 +175,7 @@ export async function saveAssignmentRubric(params: {
             where: { id: params.assignmentId },
             data: {
                 aiReviewEnabled: params.aiReviewEnabled,
-                aiRubricJson: params.criteria.length > 0 ? (params.criteria as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+                aiRubricJson: normalizedCriteria.length > 0 ? (normalizedCriteria as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
                 aiRubricSourceName: params.sourceName || null,
                 aiGradingNotes: params.gradingNotes?.trim() || null,
                 aiRubricUpdatedAt: new Date(),

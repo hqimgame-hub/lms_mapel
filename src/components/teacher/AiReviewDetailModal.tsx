@@ -55,6 +55,8 @@ const FLAG_LABELS: Record<string, string> = {
     PARTIAL_ANSWER: 'Ada bagian soal yang belum terjawab',
     PARTIAL_DOCUMENT: 'PDF scan sangat tebal — sebagian halaman mungkin belum terbaca penuh',
     PROMPT_INJECTION_DETECTED: 'Terdeteksi teks mencoba memengaruhi penilaian AI',
+    INCOMPLETE_AI_EVALUATION: 'Sebagian kriteria/sub-aspek belum dinilai AI — harap periksa manual',
+    LEVEL_MISMATCH: 'Ada penyesuaian jenjang skor — mohon verifikasi level yang dipilih AI',
     CANVA_LINK_MANUAL: 'Link Canva perlu diperiksa manual',
     EXTERNAL_LINK_MANUAL: 'Link eksternal perlu diperiksa manual',
     DRIVE_ACCESS_LOCKED: 'Akses file Google Drive terkunci',
@@ -319,30 +321,82 @@ export function AiReviewDetailModal({
                                         <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                                             Rincian per Kriteria Rubrik &amp; Kunci Jawaban
                                         </div>
-                                        {breakdown.map((b) => (
-                                            <div
-                                                key={b.criterionId}
-                                                className="p-3 rounded-2xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5"
-                                            >
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="text-xs font-black text-slate-800 dark:text-white">{b.title}</span>
-                                                    <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 shrink-0">
-                                                        {b.score} / {b.maxScore}
-                                                    </span>
-                                                </div>
-                                                {b.reasoning && (
-                                                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                                                        {b.reasoning}
-                                                    </p>
-                                                )}
-                                                {b.evidenceQuote && (
-                                                    <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border-l-2 border-indigo-400 text-[11px] italic text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
-                                                        <Quote size={11} className="shrink-0 mt-0.5 text-indigo-400" />
-                                                        <span>{b.evidenceQuote}</span>
+                                        {breakdown.map((b) => {
+                                            const subs = Array.isArray(b.subBreakdown) ? b.subBreakdown : [];
+                                            return (
+                                                <div
+                                                    key={b.criterionId}
+                                                    className="p-3 rounded-2xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2"
+                                                >
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div className="min-w-0">
+                                                            <span className="text-xs font-black text-slate-800 dark:text-white block">
+                                                                {b.title}
+                                                            </span>
+                                                            {subs.length === 0 && b.selectedLevelLabel && (
+                                                                <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-800">
+                                                                    Level: {b.selectedLevelLabel}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 shrink-0">
+                                                            {b.score} / {b.maxScore}
+                                                        </span>
                                                     </div>
-                                                )}
-                                            </div>
-                                        ))}
+
+                                                    {b.reasoning && (
+                                                        <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                                                            {b.reasoning}
+                                                        </p>
+                                                    )}
+
+                                                    {subs.length === 0 && b.evidenceQuote && (
+                                                        <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border-l-2 border-indigo-400 text-[11px] italic text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
+                                                            <Quote size={11} className="shrink-0 mt-0.5 text-indigo-400" />
+                                                            <span>{b.evidenceQuote}</span>
+                                                        </div>
+                                                    )}
+
+                                                    {subs.length > 0 && (
+                                                        <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-700/70 space-y-2 pl-2 border-l-2 border-indigo-200 dark:border-indigo-800">
+                                                            {subs.map((sub) => (
+                                                                <div
+                                                                    key={sub.subCriterionId}
+                                                                    className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60 space-y-1"
+                                                                >
+                                                                    <div className="flex items-start justify-between gap-2">
+                                                                        <div className="min-w-0">
+                                                                            <span className="text-[11px] font-black text-slate-700 dark:text-slate-200 block">
+                                                                                {sub.title}
+                                                                            </span>
+                                                                            {sub.selectedLevelLabel && (
+                                                                                <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-800/80">
+                                                                                    {sub.selectedLevelLabel}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        <span className="text-[11px] font-black text-indigo-600 dark:text-indigo-400 shrink-0">
+                                                                            {sub.score} / {sub.maxScore}
+                                                                        </span>
+                                                                    </div>
+                                                                    {sub.reasoning && (
+                                                                        <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                                                                            {sub.reasoning}
+                                                                        </p>
+                                                                    )}
+                                                                    {sub.evidenceQuote && (
+                                                                        <div className="p-1.5 rounded-md bg-white dark:bg-slate-900 border-l-2 border-indigo-300 text-[10px] italic text-slate-500 dark:text-slate-400 flex items-start gap-1">
+                                                                            <Quote size={10} className="shrink-0 mt-0.5 text-indigo-400" />
+                                                                            <span>{sub.evidenceQuote}</span>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </>
                             ) : (
